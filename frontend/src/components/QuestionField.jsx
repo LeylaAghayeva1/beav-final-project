@@ -1,5 +1,6 @@
 import { Field } from './ui'
 
+// Renders one form question as the right kind of input.
 export default function QuestionField({ q, value, onChange, error }) {
   const label = <>{q.label}{q.required && <span style={{ color: 'var(--bad)' }}> *</span>}</>
   let input

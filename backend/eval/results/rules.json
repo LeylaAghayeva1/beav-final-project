@@ -1,0 +1,448 @@
+{
+  "mode": "rules",
+  "model": "backup rules",
+  "date": "2026-12-12 21:01",
+  "cases": 18,
+  "top3_hit_rate": 94.4,
+  "top3_precision": 89.8,
+  "precision_exact": 100.0,
+  "precision_synonyms": 69.4,
+  "valid_output_rate": null,
+  "fallback_rate": null,
+  "avg_ms": 0,
+  "p95_ms": 0,
+  "rows": [
+    {
+      "case": "Animal lover in Sumqayit",
+      "kind": "exact",
+      "provider": "rules",
+      "fallback_reason": null,
+      "top3": [
+        [
+          "form",
+          109
+        ],
+        [
+          "form",
+          112
+        ],
+        [
+          "group",
+          3
+        ]
+      ],
+      "hits": 3,
+      "hit": true,
+      "precision": 1.0,
+      "ms": 0
+    },
+    {
+      "case": "Environment, Baku",
+      "kind": "exact",
+      "provider": "rules",
+      "fallback_reason": null,
+      "top3": [
+        [
+          "form",
+          106
+        ],
+        [
+          "form",
+          111
+        ],
+        [
+          "form",
+          110
+        ]
+      ],
+      "hits": 3,
+      "hit": true,
+      "precision": 1.0,
+      "ms": 0
+    },
+    {
+      "case": "Teacher",
+      "kind": "exact",
+      "provider": "rules",
+      "fallback_reason": null,
+      "top3": [
+        [
+          "form",
+          116
+        ],
+        [
+          "form",
+          117
+        ],
+        [
+          "form",
+          106
+        ]
+      ],
+      "hits": 2,
+      "hit": true,
+      "precision": 1.0,
+      "ms": 0
+    },
+    {
+      "case": "Runner with first aid",
+      "kind": "exact",
+      "provider": "rules",
+      "fallback_reason": null,
+      "top3": [
+        [
+          "form",
+          119
+        ],
+        [
+          "group",
+          5
+        ],
+        [
+          "form",
+          106
+        ]
+      ],
+      "hits": 2,
+      "hit": true,
+      "precision": 1.0,
+      "ms": 0
+    },
+    {
+      "case": "Elderly care in Ganja",
+      "kind": "exact",
+      "provider": "rules",
+      "fallback_reason": null,
+      "top3": [
+        [
+          "form",
+          115
+        ],
+        [
+          "form",
+          114
+        ],
+        [
+          "form",
+          109
+        ]
+      ],
+      "hits": 2,
+      "hit": true,
+      "precision": 1.0,
+      "ms": 0
+    },
+    {
+      "case": "Community helper in Ganja",
+      "kind": "exact",
+      "provider": "rules",
+      "fallback_reason": null,
+      "top3": [
+        [
+          "form",
+          114
+        ],
+        [
+          "form",
+          115
+        ],
+        [
+          "form",
+          109
+        ]
+      ],
+      "hits": 2,
+      "hit": true,
+      "precision": 1.0,
+      "ms": 0
+    },
+    {
+      "case": "Animals and children",
+      "kind": "exact",
+      "provider": "rules",
+      "fallback_reason": null,
+      "top3": [
+        [
+          "form",
+          116
+        ],
+        [
+          "form",
+          109
+        ],
+        [
+          "form",
+          112
+        ]
+      ],
+      "hits": 3,
+      "hit": true,
+      "precision": 1.0,
+      "ms": 0
+    },
+    {
+      "case": "Tech student who teaches",
+      "kind": "exact",
+      "provider": "rules",
+      "fallback_reason": null,
+      "top3": [
+        [
+          "form",
+          116
+        ],
+        [
+          "form",
+          117
+        ],
+        [
+          "form",
+          109
+        ]
+      ],
+      "hits": 2,
+      "hit": true,
+      "precision": 1.0,
+      "ms": 0
+    },
+    {
+      "case": "Outdoors with a car",
+      "kind": "exact",
+      "provider": "rules",
+      "fallback_reason": null,
+      "top3": [
+        [
+          "form",
+          106
+        ],
+        [
+          "form",
+          111
+        ],
+        [
+          "form",
+          119
+        ]
+      ],
+      "hits": 3,
+      "hit": true,
+      "precision": 1.0,
+      "ms": 0
+    },
+    {
+      "case": "Only a skill: English",
+      "kind": "exact",
+      "provider": "rules",
+      "fallback_reason": null,
+      "top3": [
+        [
+          "form",
+          116
+        ],
+        [
+          "form",
+          106
+        ],
+        [
+          "form",
+          110
+        ]
+      ],
+      "hits": 1,
+      "hit": true,
+      "precision": 1.0,
+      "ms": 0
+    },
+    {
+      "case": "Zero waste designer",
+      "kind": "exact",
+      "provider": "rules",
+      "fallback_reason": null,
+      "top3": [
+        [
+          "form",
+          110
+        ],
+        [
+          "form",
+          106
+        ],
+        [
+          "form",
+          111
+        ]
+      ],
+      "hits": 3,
+      "hit": true,
+      "precision": 1.0,
+      "ms": 0
+    },
+    {
+      "case": "Kids sports coach",
+      "kind": "exact",
+      "provider": "rules",
+      "fallback_reason": null,
+      "top3": [
+        [
+          "form",
+          116
+        ],
+        [
+          "form",
+          119
+        ],
+        [
+          "group",
+          5
+        ]
+      ],
+      "hits": 2,
+      "hit": true,
+      "precision": 1.0,
+      "ms": 0
+    },
+    {
+      "case": "Pet person",
+      "kind": "synonyms",
+      "provider": "rules",
+      "fallback_reason": null,
+      "top3": [
+        [
+          "form",
+          112
+        ],
+        [
+          "form",
+          109
+        ],
+        [
+          "form",
+          106
+        ]
+      ],
+      "hits": 2,
+      "hit": true,
+      "precision": 0.6666666666666666,
+      "ms": 0
+    },
+    {
+      "case": "Nature and parks",
+      "kind": "synonyms",
+      "provider": "rules",
+      "fallback_reason": null,
+      "top3": [
+        [
+          "form",
+          106
+        ],
+        [
+          "form",
+          110
+        ],
+        [
+          "form",
+          111
+        ]
+      ],
+      "hits": 3,
+      "hit": true,
+      "precision": 1.0,
+      "ms": 0
+    },
+    {
+      "case": "Jogging and fitness",
+      "kind": "synonyms",
+      "provider": "rules",
+      "fallback_reason": null,
+      "top3": [
+        [
+          "form",
+          106
+        ],
+        [
+          "form",
+          110
+        ],
+        [
+          "form",
+          111
+        ]
+      ],
+      "hits": 0,
+      "hit": false,
+      "precision": 0.0,
+      "ms": 0
+    },
+    {
+      "case": "Kids and books",
+      "kind": "synonyms",
+      "provider": "rules",
+      "fallback_reason": null,
+      "top3": [
+        [
+          "form",
+          117
+        ],
+        [
+          "form",
+          106
+        ],
+        [
+          "form",
+          110
+        ]
+      ],
+      "hits": 1,
+      "hit": true,
+      "precision": 0.5,
+      "ms": 0
+    },
+    {
+      "case": "Seniors and charity",
+      "kind": "synonyms",
+      "provider": "rules",
+      "fallback_reason": null,
+      "top3": [
+        [
+          "form",
+          114
+        ],
+        [
+          "form",
+          115
+        ],
+        [
+          "form",
+          106
+        ]
+      ],
+      "hits": 2,
+      "hit": true,
+      "precision": 1.0,
+      "ms": 0
+    },
+    {
+      "case": "Recycling fan",
+      "kind": "synonyms",
+      "provider": "rules",
+      "fallback_reason": null,
+      "top3": [
+        [
+          "form",
+          106
+        ],
+        [
+          "form",
+          109
+        ],
+        [
+          "form",
+          110
+        ]
+      ],
+      "hits": 2,
+      "hit": true,
+      "precision": 1.0,
+      "ms": 0
+    }
+  ]
+}

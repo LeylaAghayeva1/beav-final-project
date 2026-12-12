@@ -1,3 +1,6 @@
+// Tiny, dependency-free charts. One hue (baby blue), thin rounded bars,
+// values written next to each bar, and a hover tooltip on every column.
+
 export function BarList({ items, empty = 'No data yet.' }) {
   if (!items?.length) return <p className="muted small">{empty}</p>
   const max = Math.max(...items.map((i) => i.count), 1)

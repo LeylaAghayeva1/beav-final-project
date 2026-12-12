@@ -1,5 +1,7 @@
 """Backend health monitor (proposal section 4: "health check fails 3 consecutive times").
+
 Runs outside the API (if the API is down, it can't alert about itself).
+
     cd backend && .venv/bin/python scripts/healthcheck_monitor.py
     # options: --url http://127.0.0.1:8000/api/v1/health --every 30
 """
@@ -9,10 +11,12 @@ import os
 import sys
 import time
 from pathlib import Path
+
 import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from app.config import settings  
+from app.core.config import settings  # noqa: E402
+
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 ALERT = "[ALERT] Backend service may be down. Health check failed 3 times consecutively."
 

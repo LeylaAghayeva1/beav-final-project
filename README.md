@@ -15,11 +15,15 @@ greeting page and Postman collection are part of this project now (see section 6
 | Layer | Technology |
 |---|---|
 | Frontend | React 18 + Vite, React Router, TanStack Query (response caching) |
-| Backend | Python, FastAPI |
-| Database | SQLAlchemy, SQLite by default, PostgreSQL with one setting |
-| AI | Claude API (optional), with a free offline fallback |
-| Monitoring | Python logging + alerts to a Telegram channel |
-| Testing | pytest (16 end-to-end API tests), Postman / Newman (71 requests, 193 tests) |
+| Backend | Python, FastAPI, in layers: routes → services → repositories → database |
+| Database | SQLAlchemy, SQLite by default, PostgreSQL with one setting; keys, unique and check constraints |
+| AI | **NVIDIA Nemotron 3.5 Super VL (free)** through the OpenRouter API, with checked output and a rule-based backup |
+| Monitoring | 5 metrics with thresholds (system, business, AI) + security rules; alerts to Telegram and the admin's bell |
+| Testing | pytest (30 tests), Postman / Newman (72 requests, 193 assertions), AI evaluation script |
+
+**Documents:** [Use cases](docs/USE_CASES.md) · [Architecture](docs/ARCHITECTURE.md) · [AI feature](docs/AI.md) ·
+[Monitoring](docs/MONITORING.md) · [Runbook (what to do when an alert fires)](docs/RUNBOOK.md) ·
+[AI-use disclosure](docs/AI_DISCLOSURE.md) · [API](docs/API.md)
 
 ---
 
@@ -54,6 +58,13 @@ source .venv/bin/activate
 ```bash
 pip install -r requirements.txt
 ```
+
+```bash
+cp .env.example .env
+```
+
+Open `backend/.env` and paste your OpenRouter key after `OPENROUTER_API_KEY=` (see section 2).
+Without a key everything still works: the AI features use the backup rules.
 
 ```bash
 python -m app.seed --reset
@@ -91,7 +102,9 @@ Open **http://localhost:5173**. The website forwards every `/api` request to the
 | `helpganja` | Owner of "Help Ganja" · prototype's User B |
 | `pawshelter` | Owner of "Paws Shelter" |
 | `reviewer_lala` | Reviewer in Green Baku (can review, can't edit forms) |
-| `admin` | Platform administrator (Admin page) |
+| `admin` | Platform administrator (Admin page with live metrics) |
+| `bakureads`, `caspiansports` | Owners of "Baku Reads" and "Caspian Youth Sports" |
+| `vol_nigar`, `vol_elvin`, … (18 more) | Extra volunteers with applications spread over the last 30 days |
 
 `python -m app.seed --reset` deletes everything and recreates this demo data.
 
@@ -101,18 +114,33 @@ The greeting page is at http://127.0.0.1:8000/api/v1/greeting.
 
 ---
 
-## 2. Optional settings (`backend/.env`)
+## 2. Settings (`backend/.env`)
 
-Copy `backend/.env.example` to `backend/.env`. Everything works without it.
+`backend/.env` holds your settings and secret keys. It is listed in `.gitignore`, so it is **never
+committed**. `backend/.env.example` shows every setting with comments.
 
-**Telegram bot (real verification).** Without a bot, `DEV_MODE=true` shows a "Simulate" box on the
-verify page. To use a real bot: create one with [@BotFather](https://t.me/BotFather), then set
-`TELEGRAM_BOT_TOKEN` and `TELEGRAM_BOT_USERNAME`. The backend starts the bot by itself. To get
-monitoring alerts in your team's channel, add the bot to the channel and set `TELEGRAM_ALERT_CHAT_ID`.
+**AI: NVIDIA Nemotron through OpenRouter.**
 
-**Claude AI.** The default `AI_PROVIDER=local` uses simple built-in rules (free, offline). Set
-`AI_PROVIDER=claude` and `ANTHROPIC_API_KEY=...` to use Claude (`claude-opus-5-5`). If Claude fails,
-beav falls back to the built-in rules so the page still works. Calls to Claude cost money per request.
+1. Create a free account at [openrouter.ai](https://openrouter.ai).
+2. Open **Keys → Create Key** and copy the key (it starts with `sk-or-`).
+3. In `backend/.env` set `OPENROUTER_API_KEY=sk-or-...` (keep `AI_PROVIDER=openrouter` and
+   `AI_MODEL=nvidia/nemotron-3.5-super-vl:free`).
+4. Restart the backend. The first log line says `AI: OpenRouter, model nvidia/nemotron-3.5-super-vl:free`.
+
+The key is read only by the backend. The website calls our API, and our API calls OpenRouter, so the
+key never reaches the browser. Free models allow about 20 requests per minute and 50 per day
+(1000 per day after buying $10 of credit), and the free endpoint may log prompts, so beav sends no
+names, phone numbers or emails (see [docs/AI.md](docs/AI.md)). If the AI is slow, out of quota or
+answers badly, beav uses its backup rules and the page still works.
+
+**Telegram bot (real verification and alerts).** Without a bot, `DEV_MODE=true` shows a "Simulate"
+box on the verify page. To use a real bot: create one with [@BotFather](https://t.me/BotFather), then
+set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_BOT_USERNAME`. The backend starts the bot by itself.
+
+**Monitoring alerts in Telegram.** Create a Telegram group for your team and add the bot. Send any
+message in the group, then open `https://api.telegram.org/bot<YOUR_TOKEN>/getUpdates` in a browser and
+copy `"chat":{"id": ...}` (a negative number). Put it in `TELEGRAM_ALERT_CHAT_ID`. Alerts also appear
+in the admin account's bell and on the Admin page, so the demo works without Telegram too.
 
 **PostgreSQL.** Set `DATABASE_URL=postgresql+psycopg://user:password@localhost:5432/beav`.
 Tables are created automatically on start.
@@ -126,6 +154,23 @@ Tables are created automatically on start.
 ```bash
 cd backend && .venv/bin/pytest -q
 ```
+
+`tests/test_api.py` covers the features end to end, `tests/test_ai.py` the AI checks and backup
+(with a fake OpenRouter, so no key or internet is needed), `tests/test_monitoring.py` the metrics,
+thresholds and alerts.
+
+**AI evaluation.** Measures the recommendation feature on 18 labelled cases
+(`backend/eval/recommendation_test_set.json`). Results are saved in `backend/eval/results/`.
+
+```bash
+cd backend && .venv/bin/python scripts/evaluate_ai.py --mode rules
+```
+
+```bash
+cd backend && .venv/bin/python scripts/evaluate_ai.py --mode ai
+```
+
+The second one uses the real model (needs the key, uses 18 of your 50 free daily requests).
 
 **Postman collection.** `docs/postman_collection.json` keeps the prototype's 6 folders (greeting,
 CRUD, 401, 404 for other organizations, 400 validation, 404/405/409) and adds 3 folders for the
@@ -148,51 +193,65 @@ the collection has its own variables (`baseUrl`, the three tokens).
 
 ## 4. How the requirements are covered
 
-| ID | Requirement | Where |
-|---|---|---|
-| FR-01 | Register and log in as volunteer or organization | `routers/auth.py`, `pages/Auth.jsx` |
-| FR-02 | Manage profile and account | `PATCH /me`, `/me/password`, `DELETE /me`, `pages/Profile.jsx` |
-| FR-03 | Create, edit, publish, close forms | `routers/forms.py`, `pages/OrgForm.jsx` (form builder) |
-| FR-04 | Browse forms and apply | `GET /forms`, `POST /forms/{id}/submissions`, `pages/Discover.jsx`, `FormDetail.jsx` |
-| FR-05 | Review applications | `GET /forms/{id}/submissions`, `PATCH /submissions/{id}`, review screen |
-| FR-06 | Analytics dashboard | `routers/analytics.py`, Organization → Overview |
-| FR-07 | Organizations manage groups | `routers/groups.py`, Organization → Groups |
-| FR-08 | Volunteers discover, join and chat in groups | `pages/Groups.jsx` (chat refreshes every 5 s) |
-| FR-09 | Telegram verification, one Telegram account per user | `services.link_telegram`, `telegram.py`, `pages/Auth.jsx → Verify` |
-| FR-10 | Submitted forms, groups and history | `GET /me/history`, `pages/Activity.jsx` |
-| FR-11 | AI recommendations | `ai.recommend`, "Recommended for you" on Discover |
-| FR-12 | AI summary of responses + PDF export | `ai.summarize`, `pdf_report.py`, form → AI summary |
-| FR-13 | Notifications (form updates, status changes, group activity) | `services.notify`, bell icon, also sent by Telegram |
-| FR-14 | Privacy | see below |
-| FR-15 | Invitation links with roles, accept/decline on web or in Telegram | `routers/organizations.py`, `pages/Invite.jsx`, Members tab |
+Use cases with their main and error paths: [docs/USE_CASES.md](docs/USE_CASES.md).
+
+| ID | Requirement | Backend (service) | Website (page) |
+|---|---|---|---|
+| FR-01 | Register and log in | `services/auth_service.py` | `pages/auth/Login.jsx`, `Register.jsx` |
+| FR-02 | Manage profile and account | `services/profile_service.py` | `pages/account/Profile.jsx` |
+| FR-03 | Create, edit, publish, close forms | `services/form_service.py` | `pages/org/FormEditor.jsx`, `OrgForms.jsx` |
+| FR-04 | Browse forms and apply | `form_service.browse`, `submission_service.apply` | `pages/volunteer/Discover.jsx`, `FormDetail.jsx` |
+| FR-05 | Review applications | `submission_service.review` | `pages/org/FormReview.jsx`, `ApplicationCard.jsx` |
+| FR-06 | Analytics dashboard | `services/analytics_service.py` | `pages/org/OrgOverview.jsx` |
+| FR-07 | Organizations manage groups | `services/group_service.py` | `pages/org/OrgGroups.jsx` |
+| FR-08 | Discover, join and chat in groups | `group_service.join`, `post_message` | `pages/groups/Groups.jsx`, `GroupDetail.jsx` |
+| FR-09 | Telegram verification, one Telegram account per user | `auth_service.link_telegram`, `integrations/telegram_bot.py` | `pages/auth/Verify.jsx` |
+| FR-10 | Submitted forms, groups and history | `submission_service.history` | `pages/volunteer/Activity.jsx` |
+| FR-11 | AI recommendations | `services/recommendation_service.py` → `ai_service.recommend` | Discover → "Recommended for you" |
+| FR-12 | AI summary + PDF export | `services/summary_service.py` → `ai_service.summarize`, `exports/summary_pdf.py` | `pages/org/AiSummaryPanel.jsx` |
+| FR-13 | Notifications | `services/notification_service.py` (bell + Telegram) | `pages/account/Notifications.jsx` |
+| FR-14 | Privacy | see below | |
+| FR-15 | Invitation links with roles | `services/invitation_service.py` | `pages/org/OrgMembers.jsx`, `pages/Invite.jsx` |
 
 **Privacy (FR-14), in practice:** no email or phone is collected. Passwords are hashed (PBKDF2) and
 login tokens are stored only as hashes. Someone outside an organization gets **404** (not 403) for its
 private data, so they can't even tell it exists. Applicants' Telegram IDs are never shown. Analytics
 are counts only, and interests/skills appear only when 2 or more applicants share them. The AI
-receives answers without names. Users can delete their account.
+receives no names, usernames, phone numbers or emails (`backend/app/ai/privacy.py`). Users can
+delete their account.
 
 **Roles inside an organization:** `owner` (everything), `manager` (forms, groups, reviews,
-analytics), `reviewer` (reviews and analytics).
+analytics), `reviewer` (reviews and analytics). Defined in one place: `backend/app/core/permissions.py`.
 
 ---
 
 ## 5. Monitoring and alerts
 
-All rules from the proposal are implemented in `backend/app/monitoring.py`. Alerts are logged,
-saved (visible on the **Admin** page) and sent to the team's Telegram channel if configured.
+Full details: [docs/MONITORING.md](docs/MONITORING.md). Response steps: [docs/RUNBOOK.md](docs/RUNBOOK.md).
 
-| What | Trigger | Message |
-|---|---|---|
-| Duplicate registration | Telegram ID already linked | `[WARNING] Duplicate registration attempt detected…` |
-| Failed logins | 5 failures for one account in 15 min (account is locked 15 min, user is notified) | `[ALERT] Multiple failed login attempts…` |
-| Invalid invitations | 5 expired/revoked/invalid uses in 10 min | `[WARNING] Multiple invalid organization invitation attempts…` |
-| Backend health | 3 failed checks in a row | `[ALERT] Backend service may be down…` |
-| Form submission errors | 5 failures within 1 minute | `[WARNING] Form submission errors detected…` |
-| AI failures | over 10% failed in 5 min (at least 20 requests) | `[WARNING] AI service failure rate exceeded 10%…` |
-| Telegram failures | 3 failed deliveries in a row | `[ALERT] Telegram bot service failure…` |
+| Metric | Type | Alert when | Why this threshold |
+|---|---|---|---|
+| API response time (p95) | system | ≥ 1000 ms over 5 min (min. 20 requests) | Normal p95 is under 100 ms; a second or more feels broken |
+| API server error rate (5xx) | system | ≥ 5% over 5 min (min. 20 requests) | 5xx are our bugs; more than 1 in 20 means a feature is broken |
+| Failed applications | business | ≥ 5 in 1 minute | A few typos are normal; 5 a minute means volunteers are blocked |
+| AI fallback rate | AI | ≥ 25% over 15 min (min. 4 calls) | 1 in 4 answers from backup rules = AI down or out of quota |
+| AI response time (p95) | AI | ≥ 10 s over 15 min (min. 4 calls) | People give up waiting after about 10 seconds |
 
-The health check runs as a separate script, because a crashed API can't report itself:
+The alert message names the metric, its value and the threshold, for example:
+`[ALERT] Failed applications per minute = 5 failures (threshold >= 5 failures, last 1 min). What to do: docs/RUNBOOK.md#failed-applications`.
+It goes to the team's Telegram chat, the admin's bell and the Admin page ("Live metrics").
+
+**Live alert demo** (backend running, demo data loaded):
+
+```bash
+cd backend && .venv/bin/python scripts/trigger_alert.py submissions
+```
+
+Other scenarios: `errors` (server error rate) and `ai` (AI outage → backup rules → fallback alert).
+
+The security rules from the proposal still run too: duplicate Telegram registration, 5 failed logins
+(account locked 15 min), 5 invalid invitation uses, 3 failed Telegram deliveries, and the backend
+health check (a separate script, because a crashed API can't report itself):
 
 ```bash
 cd backend && .venv/bin/python scripts/healthcheck_monitor.py
@@ -220,12 +279,12 @@ Error codes: `VALIDATION_ERROR` (400), `UNAUTHORIZED` (401), `FORBIDDEN` / `NOT_
 
 | Prototype file | In beav | What it does |
 |---|---|---|
-| `app/errors.py` | `backend/app/errors.py` | Response envelope, readable validation messages, 404/405/500 handlers |
-| `app/auth.py` | `backend/app/auth.py` + `deps.py` | Bearer token checks with the same 401 messages; the 3 demo tokens |
-| `app/schemas.py` | `backend/app/schemas.py` | Strict form rules (types, lengths, capacity 1-10000, at least one question, no unknown fields) |
-| `app/services/forms_service.py` | `backend/app/routers/forms.py` | Ownership with 404 not 403, admin manages all forms, duplicate title → 409, pagination + status filter |
-| `app/data.py` | `backend/app/data.py` → seed | Mock forms 101-105 (and 999 still doesn't exist) |
-| `app/routers/greeting.py` | `backend/app/routers/greeting.py` | HTML greeting page at `/api/v1/greeting` |
+| `app/errors.py` | `backend/app/core/errors.py` | Response envelope, readable validation messages, 404/405/500 handlers |
+| `app/auth.py` | `backend/app/api/deps.py` + `services/auth_service.py` | Bearer token checks with the same 401 messages; the 3 demo tokens |
+| `app/schemas.py` | `backend/app/schemas/form.py` | Strict form rules (types, lengths, capacity 1-10000, at least one question, no unknown fields) |
+| `app/services/forms_service.py` | `backend/app/services/form_service.py` | Ownership with 404 not 403, admin manages all forms, duplicate title → 409, pagination + status filter |
+| `app/data.py` | `backend/app/seed/prototype_forms.py` | Mock forms 101-105 (and 999 still doesn't exist) |
+| `app/routers/greeting.py` | `backend/app/api/routers/greeting.py` | HTML greeting page at `/api/v1/greeting` |
 | `postman_collection.json` | `docs/postman_collection.json` | Same 6 folders + 3 new ones |
 | `docs/API.md` | `docs/API.md` | Rewritten for the full API, with a "what changed" table |
 
@@ -233,39 +292,37 @@ Error codes: `VALIDATION_ERROR` (400), `UNAUTHORIZED` (401), `FORBIDDEN` / `NOT_
 
 ## 7. Project structure
 
+Why it is built this way (layers, cohesion, coupling, alternatives): [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 ```
-backend/
-  app/
-    main.py            app setup, routers, error handlers
-    config.py          settings from environment / .env
-    database.py        SQLAlchemy engine and session
-    models.py          tables
-    schemas.py         request validation (Pydantic)
-    serializers.py     what each response contains (privacy lives here)
-    services.py        shared logic: roles, Telegram linking, invitations, notifications
-    auth.py            bearer token reading + prototype demo tokens
-    data.py            the prototype's mock forms (seeded as 101-105)
-    deps.py            "who is calling and what may they do" checks
-    monitoring.py      alert rules
-    telegram.py        bot: verification, invitations, notifications, alerts
-    ai.py              recommendations + summaries (Claude or built-in)
-    pdf_report.py      PDF export of AI summaries
-    seed.py            demo data
-    routers/           auth, organizations, forms, groups, analytics, ai, greeting, misc (notifications, admin, health)
-  scripts/healthcheck_monitor.py
-  tests/test_api.py
-docs/
-  API.md               full API documentation
-  postman_collection.json
-frontend/
-  src/
-    main.jsx           routes
-    api.js             fetch wrapper
-    auth.jsx           login state
-    styles.css         design tokens (nude + baby blue)
-    components/        layout, UI pieces, charts, question inputs
-    pages/             one file per screen
-  public/beav.png      our mascot
+backend/app/
+  main.py          wires everything together (no logic)
+  api/             HTTP only
+    routers/         one file per area: auth, organizations, forms, submissions, groups,
+                     insights (analytics + AI), notifications, admin, health, greeting, dev (demo only)
+    deps.py          who is calling (token, verified, volunteer, admin)
+    serializers.py   which fields each response contains (privacy lives here)
+  services/        business rules, one file per area (auth, profile, organization, invitation, form,
+                   submission, group, notification, analytics, recommendation, summary, ai, admin)
+  repositories/    database queries only (user, organization, form, group, activity)
+  models/          tables (user, organization, form, group, activity)
+  schemas/         request validation (Pydantic), one file per area
+  ai/              client (OpenRouter), prompts, privacy, validation, fallback
+  monitoring/      rules (thresholds), metrics, alerts, events, security rules, middleware
+  integrations/    Telegram client + bot worker
+  exports/         PDF of the AI summary
+  core/            settings, database, error format, password hashing, role permissions
+  seed/            demo data (prototype forms 101-105 + extra data)
+backend/scripts/   healthcheck_monitor.py, trigger_alert.py, evaluate_ai.py
+backend/eval/      AI test set + results
+backend/tests/     test_api.py, test_ai.py, test_monitoring.py
+
+frontend/src/
+  main.jsx         providers;  App.jsx  all routes and who may open them
+  api/             the ONLY place with URLs: client.js + one file per area (forms.js, groups.js, ...)
+  auth/            login state (AuthContext)
+  components/      layout, UI pieces, cards, charts, question inputs
+  pages/           auth/ volunteer/ groups/ account/ org/ admin/ (one file per screen)
 ```
 
 ---
@@ -276,7 +333,7 @@ frontend/
 |---|---|---|
 | **Nuray Aghayeva** | `23796` | Backend setup, database tables, error handling, serializers, forms and applications, analytics, AI and PDF export, app entry point, automated tests; website base (routes, API client, login state, styles, layout); organization pages and form builder; `docs/API.md` |
 | **Leyla Aghayeva** | `17752` | Git setup, token checks and password security, validation rules, monitoring and Telegram bot, roles and permissions, accounts, organizations and invitations, groups, notifications and admin endpoints, greeting page, demo data, health check script; account, volunteer and admin pages; Postman collection |
-| **Both** | | Requirements and design, the API contract from Assignment 2, testing, documentation, presentation |
+| **Both** | | Requirements and design, the API contract from Assignment 2, the restructuring after the instructor's feedback (layers, OpenRouter AI, monitoring metrics, extra data), testing, documentation, presentation |
 
 More detail, including what came from Assignment 2, is in [CONTRIBUTORS.md](CONTRIBUTORS.md).
 

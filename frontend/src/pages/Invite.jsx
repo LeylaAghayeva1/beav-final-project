@@ -1,22 +1,23 @@
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, fetchData } from '../api'
-import { useAuth } from '../auth'
+import { invitationsApi } from '../api/organizations'
+import { useAuth } from '../auth/AuthContext'
 import { Empty, ErrorBox, Spinner, formatDate, useNotify } from '../components/ui'
 
+// FR-15: accept or decline an organization invitation
 export default function Invite() {
   const { token } = useParams()
   const { user, loading } = useAuth()
   const navigate = useNavigate()
   const qc = useQueryClient()
   const notify = useNotify()
-  const query = useQuery({ queryKey: ['invite', token], queryFn: () => fetchData(`/invitations/${token}`), retry: false })
+  const query = useQuery({ queryKey: ['invite', token], queryFn: () => invitationsApi.view(token), retry: false })
   const accept = useMutation({
-    mutationFn: () => api.post(`/invitations/${token}/accept`),
+    mutationFn: () => invitationsApi.accept(token),
     onSuccess: (r) => { notify.ok(r); qc.invalidateQueries({ queryKey: ['orgs'] }); navigate(`/org/${r.data.org_id}`) },
   })
   const decline = useMutation({
-    mutationFn: () => api.post(`/invitations/${token}/decline`),
+    mutationFn: () => invitationsApi.decline(token),
     onSuccess: (r) => { notify.ok(r); navigate('/') },
   })
   const next = encodeURIComponent(`/invite/${token}`)

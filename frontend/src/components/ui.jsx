@@ -36,6 +36,7 @@ export function Loader({ query, children }) {
 }
 
 export function Field({ label, hint, error, children }) {
+  // Connect the label to a single input/textarea/select (screen readers, click-to-focus)
   const id = useId()
   const single = isValidElement(children) && ['input', 'textarea', 'select'].includes(children.type)
   return (
@@ -89,6 +90,7 @@ export function timeAgo(iso) {
   return formatDate(iso, { day: 'numeric', month: 'short' })
 }
 
+// ---------- toasts
 const ToastContext = createContext(() => {})
 
 export function ToastProvider({ children }) {
@@ -110,6 +112,7 @@ export function ToastProvider({ children }) {
 
 export const useToast = () => useContext(ToastContext)
 
+// Hook: wraps a mutation result so success/error show a toast automatically
 export function useNotify() {
   const toast = useToast()
   return {

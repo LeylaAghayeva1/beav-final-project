@@ -5,8 +5,8 @@ Prototype mock forms: 101 (Green Baku, published), 102 (Green Baku, draft), 103-
 105 (Help Ganja, closed). beav demo forms: 106=Caspian Beach (published, 3 applications), 107=Autumn (closed),
 108=Workshop (draft), 109=Dogs (Paws Shelter, published). Groups 1=Crew, 2=Gardeners, 3=Paws Friends.
 """
+from app.core.database import SessionLocal
 from app.models import SecurityEvent
-from app.database import SessionLocal
 
 from .conftest import login
 
@@ -18,6 +18,7 @@ def events(kind):
         return db.query(SecurityEvent).filter(SecurityEvent.kind == kind).count()
 
 
+# ---------------------------------------------------------------- FR-01 / FR-09 auth + Telegram
 
 def test_register_verify_and_duplicate_telegram(client):
     r = client.post(f"{API}/auth/register", json={"username": "newbie", "display_name": "New Bie",
@@ -27,8 +28,10 @@ def test_register_verify_and_duplicate_telegram(client):
     h = {"Authorization": f"Bearer {body['token']}"}
     assert body["verification"]["code"] and "t.me" in body["verification"]["bot_link"]
 
+    # locked until verified
     assert client.get(f"{API}/forms", headers=h).json()["error"]["code"] == "NOT_VERIFIED"
 
+    # Telegram ID already used by a seeded account -> 409 + monitoring event
     r = client.post(f"{API}/auth/telegram/dev-verify", headers=h, json={"telegram_id": "900000011"})
     assert r.status_code == 409 and r.json()["error"]["code"] == "DUPLICATE_TELEGRAM"
     assert events("duplicate_registration") == 1
@@ -54,7 +57,8 @@ def test_failed_logins_alert_and_lock(client):
     assert events("failed_logins") == 1
     r = client.post(f"{API}/auth/login", json={"username": "vol_aylin", "password": "beav1234"})
     assert r.status_code == 429
-    from app.monitoring import failed_logins
+    # the user got a security notification
+    from app.monitoring.security import failed_logins
     failed_logins.reset()
     h = login(client, "vol_aylin")
     titles = [n["title"] for n in client.get(f"{API}/notifications", headers=h).json()["data"]]
@@ -66,6 +70,8 @@ def test_no_token_and_bad_token(client):
     assert client.get(f"{API}/auth/me", headers={"Authorization": "Bearer nope"}).status_code == 401
 
 
+# ---------------------------------------------------------------- FR-02 profile
+
 def test_profile_update(client):
     h = login(client, "vol_murad")
     r = client.patch(f"{API}/me", headers=h, json={"city": "Ganja", "interests": ["Art", "art", " music "]})
@@ -73,6 +79,8 @@ def test_profile_update(client):
     assert r.json()["data"]["interests"] == ["art", "music"]
     assert client.patch(f"{API}/me", headers=h, json={"role": "admin"}).status_code == 400
 
+
+# ---------------------------------------------------------------- FR-03 forms lifecycle
 
 def test_form_lifecycle_and_permissions(client):
     owner = login(client, "greenbaku")
@@ -84,19 +92,22 @@ def test_form_lifecycle_and_permissions(client):
     fid = r.json()["data"]["id"]
 
     vol = login(client, "vol_aylin")
-    assert client.get(f"{API}/forms/{fid}", headers=vol).status_code == 404
+    assert client.get(f"{API}/forms/{fid}", headers=vol).status_code == 404  # drafts are hidden
 
+    # reviewers can't edit, other orgs can't see
     assert client.post(f"{API}/forms/{fid}/publish", headers=login(client, "reviewer_lala")).status_code == 403
     assert client.post(f"{API}/forms/{fid}/publish", headers=login(client, "pawshelter")).status_code == 404
 
     assert client.post(f"{API}/forms/{fid}/publish", headers=owner).status_code == 200
     assert client.get(f"{API}/forms/{fid}", headers=vol).status_code == 200
 
+    # capacity 1: first is pending, second is waitlisted
     assert client.post(f"{API}/forms/{fid}/submissions", headers=vol,
                        json={"answers": {"q1": "AM"}}).json()["data"]["status"] == "pending"
     r = client.post(f"{API}/forms/{fid}/submissions", headers=login(client, "vol_murad"), json={"answers": {"q1": "PM"}})
     assert r.json()["data"]["status"] == "waitlisted"
 
+    # editing a published form notifies applicants
     form["description"] = "New meeting point"
     assert client.put(f"{API}/forms/{fid}", headers=owner, json=form).status_code == 200
     kinds = [n["kind"] for n in client.get(f"{API}/notifications", headers=vol).json()["data"]]
@@ -105,7 +116,7 @@ def test_form_lifecycle_and_permissions(client):
     assert client.post(f"{API}/forms/{fid}/close", headers=owner).status_code == 200
     r = client.post(f"{API}/forms/{fid}/submissions", headers=login(client, "vol_sara"), json={"answers": {"q1": "AM"}})
     assert r.status_code == 409 and r.json()["error"]["code"] == "FORM_CLOSED"
-    assert client.delete(f"{API}/forms/{fid}", headers=owner).status_code == 409
+    assert client.delete(f"{API}/forms/{fid}", headers=owner).status_code == 409  # has applications
 
 
 def test_form_validation(client):
@@ -115,14 +126,17 @@ def test_form_validation(client):
     assert r.status_code == 400
     r = client.post(f"{API}/organizations/1/forms", headers=owner, json={"title": "No questions"})
     assert r.status_code == 400 and r.json()["error"]["details"][0]["field"] == "questions"
+    # volunteer accounts can't create organizations
     r = client.post(f"{API}/organizations", headers=login(client, "vol_aylin"), json={"name": "Mine"})
     assert r.status_code == 403
 
 
+# ---------------------------------------------------------------- FR-04 / FR-05 / FR-13 applications
+
 def test_apply_review_and_notify(client):
     vol = login(client, "vol_murad")
     r = client.get(f"{API}/forms", headers=vol, params={"tag": "animals"})
-    assert {f["title"] for f in r.json()["data"]} == {"Weekend Dog Walkers", "Animal Shelter Weekend"}
+    assert {f["title"] for f in r.json()["data"]} == {"Weekend Dog Walkers", "Animal Shelter Weekend", "Cat Socialising Volunteers"}
 
     r = client.post(f"{API}/forms/109/submissions", headers=vol, json={"answers": {"days": ["Monday"]}})
     assert r.status_code == 400
@@ -134,13 +148,15 @@ def test_apply_review_and_notify(client):
 
     owner = login(client, "pawshelter")
     subs = client.get(f"{API}/forms/109/submissions", headers=owner).json()["data"]
-    assert all("telegram_id" not in s["applicant"] for s in subs)
+    assert all("telegram_id" not in s["applicant"] for s in subs)  # FR-14
     r = client.patch(f"{API}/submissions/{sid}", headers=owner, json={"status": "accepted", "note": "See you!"})
     assert r.status_code == 200
     notes = client.get(f"{API}/notifications", headers=vol).json()
     assert notes["meta"]["unread"] >= 1 and "accepted" in notes["data"][0]["title"]
 
+    # other organizations can't see these applications
     assert client.get(f"{API}/forms/109/submissions", headers=login(client, "greenbaku")).status_code == 404
+    # organizations can't apply
     assert client.post(f"{API}/forms/106/submissions", headers=owner, json={"answers": {}}).status_code == 403
 
 
@@ -151,9 +167,11 @@ def test_submission_error_alert(client):
     assert events("submission_errors") == 1
 
 
+# ---------------------------------------------------------------- FR-07 / FR-08 groups
+
 def test_groups_join_and_chat(client):
     vol = login(client, "vol_sara")
-    assert client.get(f"{API}/groups/1/messages", headers=vol).status_code == 404
+    assert client.get(f"{API}/groups/1/messages", headers=vol).status_code == 404  # join first
     assert client.post(f"{API}/groups/1/join", headers=vol).status_code == 200
     msgs = client.get(f"{API}/groups/1/messages", headers=vol).json()["data"]
     assert len(msgs) == 3
@@ -166,13 +184,18 @@ def test_groups_join_and_chat(client):
     assert client.delete(f"{API}/groups/3", headers=owner).status_code == 404
 
 
+# ---------------------------------------------------------------- FR-15 invitations
+
 def test_invitation_flow(client):
     owner = login(client, "greenbaku")
     inv = client.post(f"{API}/organizations/1/invitations", headers=owner, json={"role": "manager"}).json()["data"]
     token = inv["link"].rsplit("/", 1)[1]
     assert client.get(f"{API}/invitations/{token}").json()["data"]["organization"]["name"] == "Green Baku"
+
+    # reviewers can't invite
     assert client.post(f"{API}/organizations/1/invitations", headers=login(client, "reviewer_lala"),
                        json={"role": "manager"}).status_code == 403
+    # volunteers can't accept
     assert client.post(f"{API}/invitations/{token}/accept", headers=login(client, "vol_aylin")).status_code == 400
 
     paws = login(client, "pawshelter")
@@ -181,15 +204,18 @@ def test_invitation_flow(client):
     orgs = client.get(f"{API}/organizations", headers=paws).json()["data"]
     assert {o["name"]: o["my_role"] for o in orgs}["Green Baku"] == "manager"
 
+    # used link -> invalid; 5 invalid uses -> warning
     for _ in range(5):
         assert client.get(f"{API}/invitations/{token}").status_code in (404, 410)
     assert events("invalid_invitations") == 1
 
 
+# ---------------------------------------------------------------- FR-06 / FR-10 / FR-11 / FR-12
+
 def test_analytics_history_ai_pdf(client):
     owner = login(client, "greenbaku")
     a = client.get(f"{API}/organizations/1/analytics", headers=owner).json()["data"]
-    assert a["totals"]["applications"] == 5 and len(a["applications_per_day"]) == 30
+    assert a["totals"]["applications"] == 35 and len(a["applications_per_day"]) == 30
     assert client.get(f"{API}/organizations/1/analytics", headers=login(client, "pawshelter")).status_code == 404
 
     vol = login(client, "vol_aylin")
@@ -197,31 +223,35 @@ def test_analytics_history_ai_pdf(client):
     assert h["stats"]["events_attended"] == 1 and len(h["upcoming"]) == 1
 
     recs = client.get(f"{API}/me/recommendations", headers=vol).json()
-    assert recs["meta"]["provider"] == "local" and recs["data"]
-    assert all(not (i["type"] == "form" and i["id"] == 106) for i in recs["data"])
+    assert recs["meta"]["provider"] == "rules" and recs["data"]
+    assert all(not (i["type"] == "form" and i["id"] == 106) for i in recs["data"])  # already applied
 
     assert client.get(f"{API}/forms/106/ai-summary.pdf", headers=owner).status_code == 404
     s = client.post(f"{API}/forms/106/ai-summary", headers=owner).json()["data"]
-    assert s["applications"] == 3 and s["preferences"]
+    assert s["applications"] == 10 and s["preferences"] and s["provider"] == "rules"
     pdf = client.get(f"{API}/forms/106/ai-summary.pdf", headers=owner)
     assert pdf.status_code == 200 and pdf.content[:4] == b"%PDF"
     assert client.post(f"{API}/forms/106/ai-summary", headers=vol).status_code == 404
 
+
+# ---------------------------------------------------------------- admin + misc
 
 def test_admin_and_health(client):
     assert client.get(f"{API}/health").json()["data"]["status"] == "ok"
     vol = login(client, "vol_aylin")
     assert client.get(f"{API}/admin/overview", headers=vol).status_code == 404
     admin = login(client, "admin")
-    assert client.get(f"{API}/admin/overview", headers=admin).json()["data"]["users"] == 9
+    assert client.get(f"{API}/admin/overview", headers=admin).json()["data"]["users"] == 29
     assert client.post(f"{API}/reports", headers=vol, json={"target_type": "message", "target_id": 1,
                                                             "reason": "Spam message"}).status_code == 201
     rep = client.get(f"{API}/admin/reports", headers=admin).json()["data"]
     assert len(rep) == 1
-    assert client.post(f"{API}/admin/users/7/suspend", headers=admin).status_code == 200
+    assert client.post(f"{API}/admin/users/7/suspend", headers=admin).status_code == 200  # murad
     assert client.post(f"{API}/auth/login", json={"username": "vol_murad", "password": "beav1234"}).status_code == 403
     assert client.get(f"{API}/nope").json()["error"]["code"] == "NOT_FOUND"
 
+
+# ---------------------------------------------------------------- ported from the Assignment 2 prototype
 
 def test_prototype_demo_tokens_and_401_messages(client):
     a = {"Authorization": "Bearer user-a-token"}
@@ -249,10 +279,12 @@ def test_prototype_form_rules(client):
     assert form["status"] == "published" and form["event_date"] == "2026-12-20"
     assert [q["id"] for q in form["questions"]] == ["q1", "q2"] and form["questions"][0]["type"] == "short_text"
 
+    # 409: same title in the same organization, ignoring case
     dup = {**body, "title": "beach cleanup volunteers"}
     assert client.post(f"{API}/organizations/1/forms", headers=a, json=dup).json()["error"]["code"] == "CONFLICT"
-    assert client.post(f"{API}/organizations/3/forms", headers=b, json=dup).status_code == 201
+    assert client.post(f"{API}/organizations/3/forms", headers=b, json=dup).status_code == 201  # other org is fine
 
+    # strict types and limits
     for bad in ({**body, "capacity": "30"}, {**body, "capacity": 20000}, {**body, "status": "open"},
                 {**body, "ownerId": "user-a"}, {**body, "title": "Hi"}):
         r = client.post(f"{API}/organizations/1/forms", headers=a, json=bad)
@@ -261,17 +293,20 @@ def test_prototype_form_rules(client):
     assert r.json()["error"]["details"][0]["message"] == "The request body is not valid JSON."
     assert client.get(f"{API}/organizations/1/forms?perPage=500", headers=a).status_code == 400
 
+    # other organization's form -> 404, not 403 (draft 102 is private, writes are private)
     assert client.get(f"{API}/forms/102", headers=b).status_code == 404
     assert client.put(f"{API}/forms/101", headers=b, json=body).status_code == 404
     assert client.delete(f"{API}/forms/101", headers=b).status_code == 404
     assert client.get(f"{API}/organizations/1/forms", headers=b).status_code == 404
 
+    # admin manages every form
     r = client.get(f"{API}/admin/forms?page=1&perPage=2&status=published", headers=admin).json()
     assert len(r["data"]) == 2 and r["meta"]["perPage"] == 2 and r["meta"]["total"] >= 5
     assert client.put(f"{API}/forms/{form['id']}", headers=admin, json={**body, "title": "Park Cleanup (admin)"}).status_code == 200
     assert client.delete(f"{API}/forms/{form['id']}", headers=admin).status_code == 200
     assert client.get(f"{API}/forms/{form['id']}", headers=a).status_code == 404
 
+    # 404 / 405 like the prototype
     assert client.get(f"{API}/forms/999", headers=a).json()["error"]["message"] == "Form with id '999' was not found."
     assert client.patch(f"{API}/forms/101", headers=a, json={}).json()["error"]["code"] == "METHOD_NOT_ALLOWED"
 

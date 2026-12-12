@@ -1,7 +1,8 @@
+// Page frame: top navigation (links depend on the account type) + the page below it
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { api } from '../api'
-import { homeFor, useAuth } from '../auth'
+import { notificationsApi } from '../api/notifications'
+import { homeFor, useAuth } from '../auth/AuthContext'
 
 export default function Layout() {
   const { user, signOut } = useAuth()
@@ -9,7 +10,7 @@ export default function Layout() {
   const ready = user && (user.is_verified || user.is_platform_admin)
   const unread = useQuery({
     queryKey: ['notifications', 'count'],
-    queryFn: () => api.get('/notifications?unread=true&limit=1').then((r) => r.meta.unread),
+    queryFn: notificationsApi.unreadCount,
     enabled: !!ready,
     refetchInterval: 20_000,
   })

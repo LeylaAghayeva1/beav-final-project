@@ -291,15 +291,17 @@ curl -X POST http://127.0.0.1:8000/api/v1/organizations/1/forms \
 |---|---|---|
 | GET | `/organizations/{id}/analytics` | Dashboard numbers (aggregated only) |
 | GET | `/forms/{id}/analytics` | Answer statistics for one form |
-| GET | `/me/recommendations` | AI recommendations for volunteers |
+| GET | `/me/recommendations` | AI recommendations for volunteers. `meta.provider` is `ai` (NVIDIA Nemotron) or `rules` (backup), `meta.fallback_reason` says why the backup was used |
 | POST / GET | `/forms/{id}/ai-summary` | Generate / read the latest AI summary |
 | GET | `/forms/{id}/ai-summary.pdf` | Download it as PDF |
 | GET | `/notifications` | Your notifications (`unread`, `limit`) |
 | POST | `/notifications/{id}/read`, `/notifications/read-all` | Mark as read |
 | POST | `/reports` | Report a message, group, form or user |
 | GET | `/admin/overview`, `/admin/events`, `/admin/users`, `/admin/reports` | Admin views |
+| GET | `/admin/metrics` | Live monitoring metrics: value, threshold, reason, status (see `docs/MONITORING.md`) |
+| POST | `/dev/server-error`, `/dev/ai-outage` | DEV_MODE + admin only: make a real failure for the live alert demo |
 | POST | `/admin/users/{id}/suspend`, `/unsuspend`, `/admin/reports/{id}/resolve` | Admin actions |
-| GET | `/health` | `{"status": "ok", "database": "ok"}` |
+| GET | `/health` | `{"status": "ok", "database": "ok", "ai": "openrouter"}` (or `"rules only (no API key)"`) |
 
 ---
 

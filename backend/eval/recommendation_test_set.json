@@ -1,0 +1,597 @@
+{
+  "about": "Labelled test set for the AI recommendation feature (FR-11). For each volunteer profile, 'relevant' lists the candidates our team agreed are good matches. Cases 1-12 use the same words as the tags ('exact'); cases 13-18 describe the same interests with other words ('synonyms'), which is where simple keyword rules struggle.",
+  "candidates": [
+    {
+      "type": "form",
+      "id": 106,
+      "title": "Caspian Beach Cleanup",
+      "tags": [
+        "environment",
+        "outdoors"
+      ],
+      "location": "Shikhov beach, Baku",
+      "description": "Join us to clean the Shikhov beach. Gloves and bags are provided."
+    },
+    {
+      "type": "form",
+      "id": 109,
+      "title": "Weekend Dog Walkers",
+      "tags": [
+        "animals",
+        "community"
+      ],
+      "location": "Paws Shelter, Sumqayit",
+      "description": "Walk our dogs on Saturdays and Sundays."
+    },
+    {
+      "type": "form",
+      "id": 110,
+      "title": "Plastic-Free Market Day",
+      "tags": [
+        "environment",
+        "community"
+      ],
+      "location": "Taza Bazar, Baku",
+      "description": "Help shoppers switch to reusable bags and sort waste at the market."
+    },
+    {
+      "type": "form",
+      "id": 111,
+      "title": "Tree Care Saturday",
+      "tags": [
+        "environment",
+        "outdoors"
+      ],
+      "location": "Ganjlik park, Baku",
+      "description": "Water and mulch the young trees we planted in spring."
+    },
+    {
+      "type": "form",
+      "id": 112,
+      "title": "Cat Socialising Volunteers",
+      "tags": [
+        "animals"
+      ],
+      "location": "Paws Shelter, Sumqayit",
+      "description": "Spend time with shy cats so they get used to people before adoption."
+    },
+    {
+      "type": "form",
+      "id": 114,
+      "title": "Winter Clothes Drive",
+      "tags": [
+        "community"
+      ],
+      "location": "Ganja city centre",
+      "description": "Collect, sort and deliver warm clothes to families before winter."
+    },
+    {
+      "type": "form",
+      "id": 115,
+      "title": "Visiting Elderly Neighbours",
+      "tags": [
+        "elderly",
+        "community"
+      ],
+      "location": "Ganja",
+      "description": "Visit lonely elderly neighbours for tea and a chat once a week."
+    },
+    {
+      "type": "form",
+      "id": 116,
+      "title": "Weekend English Tutors",
+      "tags": [
+        "education",
+        "children"
+      ],
+      "location": "Central library, Baku",
+      "description": "Teach simple English through stories and games on Saturdays."
+    },
+    {
+      "type": "form",
+      "id": 117,
+      "title": "Library Book Sorting",
+      "tags": [
+        "education",
+        "community"
+      ],
+      "location": "Children's library, Baku",
+      "description": "Sort donated books by age and topic for our reading corners."
+    },
+    {
+      "type": "form",
+      "id": 119,
+      "title": "Baku Fun Run Marshals",
+      "tags": [
+        "sports",
+        "outdoors"
+      ],
+      "location": "Baku boulevard",
+      "description": "Guide runners, hand out water and cheer at our 5 km family fun run."
+    },
+    {
+      "type": "group",
+      "id": 3,
+      "name": "Paws Friends",
+      "tags": [
+        "animals"
+      ],
+      "location": "",
+      "description": "Dog walkers and cat lovers helping the shelter."
+    },
+    {
+      "type": "group",
+      "id": 5,
+      "name": "Run Club Baku",
+      "tags": [
+        "sports",
+        "outdoors"
+      ],
+      "location": "",
+      "description": "Weekly group runs and training tips for event marshals."
+    }
+  ],
+  "cases": [
+    {
+      "name": "Animal lover in Sumqayit",
+      "profile": {
+        "interests": [
+          "animals"
+        ],
+        "skills": [
+          "veterinary"
+        ],
+        "city": "Sumqayit"
+      },
+      "relevant": [
+        [
+          "form",
+          109
+        ],
+        [
+          "form",
+          112
+        ],
+        [
+          "group",
+          3
+        ]
+      ],
+      "kind": "exact"
+    },
+    {
+      "name": "Environment, Baku",
+      "profile": {
+        "interests": [
+          "environment",
+          "outdoors"
+        ],
+        "skills": [
+          "photography"
+        ],
+        "city": "Baku"
+      },
+      "relevant": [
+        [
+          "form",
+          106
+        ],
+        [
+          "form",
+          111
+        ],
+        [
+          "form",
+          110
+        ]
+      ],
+      "kind": "exact"
+    },
+    {
+      "name": "Teacher",
+      "profile": {
+        "interests": [
+          "education",
+          "children"
+        ],
+        "skills": [
+          "teaching",
+          "english"
+        ],
+        "city": "Baku"
+      },
+      "relevant": [
+        [
+          "form",
+          116
+        ],
+        [
+          "form",
+          117
+        ]
+      ],
+      "kind": "exact"
+    },
+    {
+      "name": "Runner with first aid",
+      "profile": {
+        "interests": [
+          "sports"
+        ],
+        "skills": [
+          "first aid"
+        ],
+        "city": "Baku"
+      },
+      "relevant": [
+        [
+          "form",
+          119
+        ],
+        [
+          "group",
+          5
+        ]
+      ],
+      "kind": "exact"
+    },
+    {
+      "name": "Elderly care in Ganja",
+      "profile": {
+        "interests": [
+          "elderly",
+          "community"
+        ],
+        "skills": [
+          "cooking",
+          "russian"
+        ],
+        "city": "Ganja"
+      },
+      "relevant": [
+        [
+          "form",
+          115
+        ],
+        [
+          "form",
+          114
+        ]
+      ],
+      "kind": "exact"
+    },
+    {
+      "name": "Community helper in Ganja",
+      "profile": {
+        "interests": [
+          "community",
+          "food"
+        ],
+        "skills": [
+          "driving"
+        ],
+        "city": "Ganja"
+      },
+      "relevant": [
+        [
+          "form",
+          114
+        ],
+        [
+          "form",
+          115
+        ]
+      ],
+      "kind": "exact"
+    },
+    {
+      "name": "Animals and children",
+      "profile": {
+        "interests": [
+          "animals",
+          "children"
+        ],
+        "skills": [
+          "english",
+          "drawing"
+        ],
+        "city": "Baku"
+      },
+      "relevant": [
+        [
+          "form",
+          109
+        ],
+        [
+          "form",
+          112
+        ],
+        [
+          "group",
+          3
+        ],
+        [
+          "form",
+          116
+        ]
+      ],
+      "kind": "exact"
+    },
+    {
+      "name": "Tech student who teaches",
+      "profile": {
+        "interests": [
+          "tech",
+          "education"
+        ],
+        "skills": [
+          "python",
+          "teaching"
+        ],
+        "city": "Sumqayit"
+      },
+      "relevant": [
+        [
+          "form",
+          116
+        ],
+        [
+          "form",
+          117
+        ]
+      ],
+      "kind": "exact"
+    },
+    {
+      "name": "Outdoors with a car",
+      "profile": {
+        "interests": [
+          "outdoors"
+        ],
+        "skills": [
+          "driving"
+        ],
+        "city": "Baku"
+      },
+      "relevant": [
+        [
+          "form",
+          106
+        ],
+        [
+          "form",
+          111
+        ],
+        [
+          "form",
+          119
+        ],
+        [
+          "group",
+          5
+        ]
+      ],
+      "kind": "exact"
+    },
+    {
+      "name": "Only a skill: English",
+      "profile": {
+        "interests": [],
+        "skills": [
+          "english"
+        ],
+        "city": "Baku"
+      },
+      "relevant": [
+        [
+          "form",
+          116
+        ]
+      ],
+      "kind": "exact"
+    },
+    {
+      "name": "Zero waste designer",
+      "profile": {
+        "interests": [
+          "environment",
+          "community"
+        ],
+        "skills": [
+          "design",
+          "social media"
+        ],
+        "city": "Baku"
+      },
+      "relevant": [
+        [
+          "form",
+          110
+        ],
+        [
+          "form",
+          106
+        ],
+        [
+          "form",
+          111
+        ]
+      ],
+      "kind": "exact"
+    },
+    {
+      "name": "Kids sports coach",
+      "profile": {
+        "interests": [
+          "sports",
+          "children"
+        ],
+        "skills": [
+          "coaching"
+        ],
+        "city": "Baku"
+      },
+      "relevant": [
+        [
+          "form",
+          119
+        ],
+        [
+          "group",
+          5
+        ]
+      ],
+      "kind": "exact"
+    },
+    {
+      "name": "Pet person",
+      "kind": "synonyms",
+      "profile": {
+        "interests": [
+          "pets",
+          "cats"
+        ],
+        "skills": [],
+        "city": "Sumqayit"
+      },
+      "relevant": [
+        [
+          "form",
+          112
+        ],
+        [
+          "form",
+          109
+        ],
+        [
+          "group",
+          3
+        ]
+      ]
+    },
+    {
+      "name": "Nature and parks",
+      "kind": "synonyms",
+      "profile": {
+        "interests": [
+          "nature",
+          "parks"
+        ],
+        "skills": [
+          "gardening"
+        ],
+        "city": "Baku"
+      },
+      "relevant": [
+        [
+          "form",
+          111
+        ],
+        [
+          "form",
+          106
+        ],
+        [
+          "form",
+          110
+        ]
+      ]
+    },
+    {
+      "name": "Jogging and fitness",
+      "kind": "synonyms",
+      "profile": {
+        "interests": [
+          "jogging",
+          "fitness"
+        ],
+        "skills": [
+          "running"
+        ],
+        "city": "Baku"
+      },
+      "relevant": [
+        [
+          "form",
+          119
+        ],
+        [
+          "group",
+          5
+        ]
+      ]
+    },
+    {
+      "name": "Kids and books",
+      "kind": "synonyms",
+      "profile": {
+        "interests": [
+          "kids",
+          "books"
+        ],
+        "skills": [
+          "storytelling"
+        ],
+        "city": "Baku"
+      },
+      "relevant": [
+        [
+          "form",
+          116
+        ],
+        [
+          "form",
+          117
+        ]
+      ]
+    },
+    {
+      "name": "Seniors and charity",
+      "kind": "synonyms",
+      "profile": {
+        "interests": [
+          "seniors",
+          "charity"
+        ],
+        "skills": [
+          "listening"
+        ],
+        "city": "Ganja"
+      },
+      "relevant": [
+        [
+          "form",
+          115
+        ],
+        [
+          "form",
+          114
+        ]
+      ]
+    },
+    {
+      "name": "Recycling fan",
+      "kind": "synonyms",
+      "profile": {
+        "interests": [
+          "recycling",
+          "zero-waste"
+        ],
+        "skills": [
+          "design"
+        ],
+        "city": ""
+      },
+      "relevant": [
+        [
+          "form",
+          110
+        ],
+        [
+          "form",
+          106
+        ]
+      ]
+    }
+  ]
+}
