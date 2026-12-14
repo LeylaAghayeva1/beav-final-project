@@ -3,6 +3,7 @@ and the volunteer's participation history (FR-10).
 """
 from datetime import date
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..core.errors import bad_request, conflict, not_found
@@ -11,6 +12,7 @@ from ..monitoring import metrics
 from ..repositories import form_repo, group_repo
 from . import notification_service
 from .access import require_membership
+from .capacity import allocation_lock
 from .form_service import get_or_404
 
 
@@ -71,15 +73,25 @@ def apply(db: Session, user: User, form_id: int, answers: dict) -> Submission:
         _failed("validation")
         raise bad_request("Please check your answers.", errors)
 
-    taken = form_repo.taken_counts(db, [f.id]).get(f.id, 0)
-    status = "waitlisted" if f.capacity and taken >= f.capacity else "pending"
-    if existing:  # re-applying after withdrawing
-        existing.answers, existing.status, existing.note = clean, status, ""
-        sub = existing
-    else:
-        sub = Submission(form_id=f.id, volunteer_id=user.id, answers=clean, status=status)
-        db.add(sub)
-    db.commit()
+    # Count spots and save in one protected step (see services/capacity.py)
+    with allocation_lock(db, f.id):
+        # look again inside the lock: the same volunteer may have sent two requests at once
+        existing = form_repo.submission_of(db, f.id, user.id)
+        if existing and existing.status != "withdrawn":
+            raise conflict("You already applied to this form.", "ALREADY_APPLIED")
+        taken = form_repo.taken_counts(db, [f.id]).get(f.id, 0)
+        status = "waitlisted" if f.capacity and taken >= f.capacity else "pending"
+        if existing:  # re-applying after withdrawing follows the same capacity rule
+            existing.answers, existing.status, existing.note = clean, status, ""
+            sub = existing
+        else:
+            sub = Submission(form_id=f.id, volunteer_id=user.id, answers=clean, status=status)
+            db.add(sub)
+        try:
+            db.commit()
+        except IntegrityError:  # another server process saved the same (form, volunteer) first
+            db.rollback()
+            raise conflict("You already applied to this form.", "ALREADY_APPLIED")
     metrics.record_submission(True)
     return sub
 
@@ -151,15 +163,17 @@ def review(db: Session, user: User, submission_id: int, status: str, note: str) 
     require_membership(db, s.form.org_id, user, "review")
     if s.status == "withdrawn":
         raise conflict("The volunteer withdrew this application.")
-    if status == "accepted" and s.status != "accepted" and s.form.capacity:
-        others_taking_a_spot = form_repo.taken_counts(db, [s.form_id]).get(s.form_id, 0) - (s.status == "pending")
-        if others_taking_a_spot >= s.form.capacity:
-            raise conflict("The form is at full capacity. Free a spot first.", "FORM_FULL")
-    changed = s.status != status
-    s.status, s.note = status, note
-    db.commit()
-    if changed:
-        notification_service.notify(db, s.volunteer_id, "application_status",
-                                    f"Your application to \"{s.form.title}\" was {_STATUS_WORDS[status]}",
-                                    note, f"/forms/{s.form_id}")
+    # Same lock as apply(): accepting someone and a new application can't both take the last spot
+    with allocation_lock(db, s.form_id):
+        db.refresh(s)  # read the latest status inside the lock
+        if status == "accepted" and s.status != "accepted" and s.form.capacity:
+            others_taking_a_spot = form_repo.taken_counts(db, [s.form_id]).get(s.form_id, 0) - (s.status == "pending")
+            if others_taking_a_spot >= s.form.capacity:
+                raise conflict("The form is at full capacity. Free a spot first.", "FORM_FULL")
+        if s.status != status:
+            notification_service.notify(db, s.volunteer_id, "application_status",
+                                        f"Your application to \"{s.form.title}\" was {_STATUS_WORDS[status]}",
+                                        note, f"/forms/{s.form_id}")
+        s.status, s.note = status, note
+        db.commit()  # the new status and its notification are saved together
     return s

@@ -68,13 +68,35 @@ What changed after the instructor's feedback:
 
 **Strengths:** rules in one place and reused by web + bot; AI can fail without breaking anything; privacy
 enforced in code (serializers, `ai/privacy.py`, 404 instead of 403); every metric has a written threshold
-and response steps; 30 automated tests + 193 Postman assertions.
+and response steps; 50 automated tests (on SQLite and PostgreSQL) + 193 Postman assertions.
 
 **Trade-offs:** in-memory metrics reset on restart and are per server; chat polling sends more
 requests than WebSockets; the free AI tier is limited to 50 requests/day and may log prompts (we send
 no personal data); SQLite is single-writer (PostgreSQL is one setting away).
 
-## 5. Database design
+## 5. Reliability rules
+
+**Who commits.** A service function that changes data commits **once**, at the end. Helpers only
+change things in the session. `notification_service.notify()` never commits: the in-app notification is
+saved in the same transaction as the change it describes (both saved, or neither). Telegram is an
+outside service, so its message is queued and sent only **after** the commit succeeds (dropped on
+rollback); if Telegram fails, the change and the in-app notification stay saved and monitoring counts the
+failure. Monitoring events use their own short session on purpose: an alert must be saved even when the
+request that caused it fails.
+
+**The last spot on a form.** "Count taken spots" and "save the application" run inside
+`services/capacity.py: allocation_lock()`: a lock per form inside the process plus, on PostgreSQL,
+`SELECT … FOR UPDATE` on the form row. Accepting an application uses the same lock. Guarantee: SQLite is
+safe with one backend process (our setup); several processes or servers need PostgreSQL (tested).
+The database's `UNIQUE(form_id, volunteer_id)` still stops double applications in every case.
+
+**Schema changes.** Alembic migrations (`backend/migrations/`) create and upgrade the tables;
+`init_db()` runs them on start. Seeding demo data is a separate step.
+
+**Demo features fail closed.** `DEV_MODE` is false unless set to true. Demo tokens, simulated Telegram
+verification and `/api/v1/dev/*` are checked on every request.
+
+## 6. Database design
 
 Tables and keys (all `id` columns are primary keys; FK = foreign key):
 

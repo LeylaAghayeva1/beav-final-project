@@ -85,7 +85,7 @@ def resolve_report(db: Session, report_id: int) -> Report:
     if not r:
         raise not_found("Report")
     r.status = "resolved"
-    db.commit()
     notification_service.notify(db, r.reporter_id, "report_resolved", "Your report was reviewed",
                                 "Thank you for helping.")
+    db.commit()
     return r

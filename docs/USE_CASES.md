@@ -111,7 +111,7 @@ Five use cases, each shown in the live demo. Demo password for every account: `b
 **Main steps**
 1. The volunteer opens **Discover**.
 2. The backend collects open forms they haven't applied to and groups they haven't joined.
-3. It sends only interests, skills, city and the candidate list (no names, no contact data) to Nemotron.
+3. It sends only the allowlisted fields: interests, skills, city and the organizations' candidate list (no names, usernames, bios or contact data) to Nemotron.
 4. Nemotron answers in JSON; the backend checks it (every item must exist, reasons 5-200 characters, no phone/email).
 5. The page shows the picks with "✨ AI picks (NVIDIA Nemotron)".
 

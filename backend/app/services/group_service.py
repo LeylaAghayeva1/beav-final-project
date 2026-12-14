@@ -113,7 +113,6 @@ def post_message(db: Session, user: User, group_id: int, body: str) -> Message:
     g = _chat_group(db, user, group_id)
     m = Message(group_id=g.id, user_id=user.id, body=body.strip())
     db.add(m)
-    db.commit()
     # FR-13: tell the other members, but only once until they read it (no spam)
     link = f"/groups/{g.id}"
     recipients = group_repo.member_ids(db, g.id, except_user=user.id)
@@ -121,6 +120,6 @@ def post_message(db: Session, user: User, group_id: int, body: str) -> Message:
     for uid in recipients:
         if uid not in already_told:
             notification_service.notify(db, uid, "group_activity", f"New messages in {g.name}",
-                                        f"{user.display_name}: {m.body[:80]}", link, commit=False)
-    db.commit()
+                                        f"{user.display_name}: {m.body[:80]}", link)
+    db.commit()  # the message and its notifications are saved together
     return m

@@ -16,6 +16,12 @@ def get(db: Session, form_id: int) -> Form | None:
     return db.get(Form, form_id)
 
 
+def lock_form_row(db: Session, form_id: int) -> None:
+    """PostgreSQL: lock the form row until commit/rollback (other transactions wait). SQLite: no-op."""
+    if db.get_bind().dialect.name != "sqlite":
+        db.execute(select(Form.id).where(Form.id == form_id).with_for_update())
+
+
 def published(db: Session, q: str = "", org_id: int | None = None) -> list[Form]:
     """Published forms, soonest event first, optionally filtered by a search word or organization."""
     stmt = select(Form).where(Form.status == "published")

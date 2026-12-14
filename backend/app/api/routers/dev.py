@@ -1,4 +1,7 @@
-"""DEV_MODE-only routes for the live monitoring demo (not included in production).
+"""DEV_MODE-only routes for the live monitoring demo.
+
+Protected twice: the router is only added when DEV_MODE=true (app/main.py), and every request
+checks DEV_MODE again (deps.dev_mode_only), so they fail closed. They also require the admin.
 
 They make the REAL code paths fail on purpose, so the real metrics cross their
 thresholds and the real alert is sent. Used by scripts/trigger_alert.py.
@@ -13,9 +16,9 @@ from ...ai.client import OpenRouterClient
 from ...core.errors import success
 from ...models import User
 from ...services import ai_service
-from ..deps import admin_user
+from ..deps import admin_user, dev_mode_only
 
-router = APIRouter(prefix="/dev", tags=["dev (demo only)"])
+router = APIRouter(prefix="/dev", tags=["dev (demo only)"], dependencies=[Depends(dev_mode_only)])
 
 _SAMPLE_PROFILE = {"interests": ["environment"], "skills": ["english"], "city": "Baku"}
 _SAMPLE_CANDIDATES = [{"type": "form", "id": 1, "title": "Beach cleanup", "tags": ["environment"],

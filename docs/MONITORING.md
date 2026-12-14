@@ -34,7 +34,7 @@ notification for every platform admin, (4) Telegram chat `TELEGRAM_ALERT_CHAT_ID
 
 ## 3. Live demo
 
-Backend running with `DEV_MODE=true` and demo data, then in a second terminal:
+Backend running with `DEV_MODE=true` in `backend/.env` (it is off by default) and demo data, then in a second terminal:
 
 | Command | What really happens | Alert |
 |---|---|---|

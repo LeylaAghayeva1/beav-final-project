@@ -3,7 +3,9 @@ import tempfile
 
 # Use a throwaway database and offline settings for every test run
 _tmp = tempfile.mkdtemp()
-os.environ["DATABASE_URL"] = f"sqlite:///{_tmp}/test.db"
+# SQLite by default; set TEST_DATABASE_URL to run the same tests on PostgreSQL, e.g.
+# TEST_DATABASE_URL=postgresql+psycopg://beav@127.0.0.1:5432/beavtest pytest -q
+os.environ["DATABASE_URL"] = os.getenv("TEST_DATABASE_URL") or f"sqlite:///{_tmp}/test.db"
 os.environ["DEV_MODE"] = "true"
 os.environ["AI_PROVIDER"] = "rules"          # never call the real AI in tests
 os.environ["OPENROUTER_API_KEY"] = ""
@@ -14,15 +16,13 @@ import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app import monitoring  # noqa: E402
-from app.core.database import Base, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.seed import seed  # noqa: E402
 
 
 @pytest.fixture()
 def client():
-    Base.metadata.drop_all(bind=engine)
-    seed()
+    seed(reset=True)  # fresh tables (through the migrations) + demo data
     monitoring.reset_all()
     with TestClient(app) as c:
         yield c

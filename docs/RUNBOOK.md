@@ -22,7 +22,7 @@ Every alert message links to one section below. First step is always the same: o
 1. Read the backend terminal: every 500 has a full traceback ("Unexpected error on POST /api/v1/…").
 2. Find the endpoint that fails most and reproduce it (Swagger at http://127.0.0.1:8000/docs).
 3. If it started after a code change, roll back to the previous commit and restart.
-4. If it is the database (e.g. "no such table"), run `python -m app.seed --reset` on a demo machine, or fix the schema.
+4. If it is the database (e.g. "no such table" or "no such column"), run `alembic upgrade head` in `backend/` (keeps data). Only on a demo machine use `python -m app.seed --reset` (deletes everything).
 5. Add a test that reproduces the bug before fixing it (`backend/tests/`).
 
 ## Failed applications

@@ -11,7 +11,7 @@ The result always says which one answered: provider = "ai" or "rules".
 import logging
 import time
 
-from ..ai import fallback, prompts
+from ..ai import fallback, privacy, prompts
 from ..ai.client import AiError, OpenRouterClient
 from ..ai.validation import validate_recommendations, validate_summary
 from ..core.config import settings
@@ -41,7 +41,8 @@ def _ask(feature: str, client: OpenRouterClient, system: str, user: str, check):
         return result, None
     except AiError as exc:
         elapsed = (time.perf_counter() - started) * 1000
-        log.warning("AI %s failed (%s): %s. Using backup rules.", feature, exc.reason, exc)
+        # Only the short reason is logged: never the prompt or the provider's message (they could echo user text)
+        log.warning("AI %s failed (%s). Using backup rules.", feature, exc.reason)
         metrics.record_ai_call(feature, elapsed, used_fallback=True, reason=exc.reason)
         return None, exc.reason
 
@@ -82,7 +83,14 @@ def summarize(form: dict, question_stats: list[dict], text_answers: dict[str, li
     client = client or default_client()
     reason = "ai_disabled"
     if client:
-        system, user = prompts.summary_messages(*args)
+        # Privacy: volunteers' free text is only sent when switched on, and then only answers
+        # that pass the conservative identifier check (see ai/privacy.py)
+        free_text = {}
+        if settings.ai_send_free_text:
+            free_text, dropped = privacy.safe_free_text_answers(text_answers)
+            if dropped:
+                log.info("AI summary: %d free-text answer(s) not sent (possible personal data).", dropped)
+        system, user = prompts.summary_messages(form, question_stats, free_text, interests, skills, by_status, total)
         text, reason = _ask("summary", client, system, user, validate_summary)
         if text is not None:
             return {**base, **text, "provider": "ai", "model": client.model, "fallback_reason": None}

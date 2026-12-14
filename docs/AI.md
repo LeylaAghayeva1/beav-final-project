@@ -53,10 +53,24 @@ Every API response says who answered: `meta.provider` = `ai` or `rules`, plus `f
 **Security:** the API key is read only from `backend/.env` (never committed, never sent to the browser).
 The browser calls our backend; our backend calls OpenRouter.
 
-**Privacy:** the free OpenRouter endpoint may log prompts, so we never send names, usernames, bios,
-Telegram IDs, phone numbers or emails. Summaries include only long free-text answers (short text
-questions such as "Full name" or "Phone number" are never sent), cleaned by `ai/privacy.py`.
+**Privacy (data minimization):** the free OpenRouter endpoint may log prompts, so the payload is built
+from explicit allowlists in `ai/privacy.py`, not by sending data and hoping to clean it:
 
+| Sent to the AI | Never sent |
+|---|---|
+| Recommendations: the volunteer's interests, skills, city; each candidate's type, id, title, tags, location, spots left and description (all written by organizations; emails, links, phone and long numbers removed) | User ids, usernames, display names, bios, Telegram IDs, contact data |
+| Summaries: counts and percentages we computed, interests/skills shared by 2+ applicants, the form's title and description | Volunteers' free-text answers (by default) |
+
+Free-text answers can be switched on with `AI_SEND_FREE_TEXT=true`. Then each answer is checked and
+**dropped entirely** if it contains an email, link, phone or long number, @handle, a self-introduction
+("my name is", "mənim adım", "меня зовут") or a capitalised word inside a sentence (how names usually
+appear). **Honest limitation:** this is a cautious filter, not guaranteed anonymization. A name written in
+lower case or a very personal story can still pass, which is why the option is off by default.
+Logs record only the short failure reason, never prompts or provider messages.
+
+Tests: `backend/tests/test_hardening.py` records the exact request sent to the (fake) provider and checks
+that names, usernames, Telegram IDs, phones, emails, handles, links and Azerbaijani/Russian
+self-introductions are not in it, including a real end-to-end summary of form 106.
 Tests: `backend/tests/test_ai.py` (good answer used; invented items removed; bad JSON, timeout and rate
 limit fall back; phone number in output rejected; personal data scrubbed before sending).
 

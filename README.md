@@ -19,7 +19,7 @@ greeting page and Postman collection are part of this project now (see section 6
 | Database | SQLAlchemy, SQLite by default, PostgreSQL with one setting; keys, unique and check constraints |
 | AI | **NVIDIA Nemotron 3.5 Super VL (free)** through the OpenRouter API, with checked output and a rule-based backup |
 | Monitoring | 5 metrics with thresholds (system, business, AI) + security rules; alerts to Telegram and the admin's bell |
-| Testing | pytest (30 tests), Postman / Newman (72 requests, 193 assertions), AI evaluation script |
+| Testing | pytest (50 tests, SQLite and PostgreSQL), Postman / Newman (72 requests, 193 assertions), AI evaluation script |
 
 **Documents:** [Use cases](docs/USE_CASES.md) · [Architecture](docs/ARCHITECTURE.md) · [AI feature](docs/AI.md) ·
 [Monitoring](docs/MONITORING.md) · [Runbook (what to do when an alert fires)](docs/RUNBOOK.md) ·
@@ -63,8 +63,15 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Open `backend/.env` and paste your OpenRouter key after `OPENROUTER_API_KEY=` (see section 2).
-Without a key everything still works: the AI features use the backup rules.
+Switch on the demo features (demo tokens, "simulate Telegram", live alert demo). They are **off by
+default** so a real server can't run them by accident:
+
+```bash
+sed -i '' 's/^DEV_MODE=false/DEV_MODE=true/' .env
+```
+
+(On Linux use `sed -i` without the `''`.) Then open `backend/.env` and paste your OpenRouter key after
+`OPENROUTER_API_KEY=` (see section 2). Without a key everything still works: the AI features use the backup rules.
 
 ```bash
 python -m app.seed --reset
@@ -106,9 +113,10 @@ Open **http://localhost:5173**. The website forwards every `/api` request to the
 | `bakureads`, `caspiansports` | Owners of "Baku Reads" and "Caspian Youth Sports" |
 | `vol_nigar`, `vol_elvin`, … (18 more) | Extra volunteers with applications spread over the last 30 days |
 
-`python -m app.seed --reset` deletes everything and recreates this demo data.
+`python -m app.seed --reset` deletes everything and recreates this demo data. The tables themselves are
+created by the database migrations (section 2c), which the backend also runs on every start.
 
-For API testing, the prototype's tokens still work while `DEV_MODE=true`:
+For API testing, the prototype's tokens work only while `DEV_MODE=true` is set in `backend/.env`:
 `Bearer user-a-token` (greenbaku), `Bearer user-b-token` (helpganja), `Bearer admin-token` (admin).
 The greeting page is at http://127.0.0.1:8000/api/v1/greeting.
 
@@ -133,17 +141,143 @@ key never reaches the browser. Free models allow about 20 requests per minute an
 names, phone numbers or emails (see [docs/AI.md](docs/AI.md)). If the AI is slow, out of quota or
 answers badly, beav uses its backup rules and the page still works.
 
-**Telegram bot (real verification and alerts).** Without a bot, `DEV_MODE=true` shows a "Simulate"
-box on the verify page. To use a real bot: create one with [@BotFather](https://t.me/BotFather), then
-set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_BOT_USERNAME`. The backend starts the bot by itself.
+**Telegram bot (optional).** Real verification and alerts on your phone. Step by step: section 2b.
 
-**Monitoring alerts in Telegram.** Create a Telegram group for your team and add the bot. Send any
-message in the group, then open `https://api.telegram.org/bot<YOUR_TOKEN>/getUpdates` in a browser and
-copy `"chat":{"id": ...}` (a negative number). Put it in `TELEGRAM_ALERT_CHAT_ID`. Alerts also appear
-in the admin account's bell and on the Admin page, so the demo works without Telegram too.
+**Database.** SQLite by default (the file `backend/beav.db`); nothing to install.
 
-**PostgreSQL.** Set `DATABASE_URL=postgresql+psycopg://user:password@localhost:5432/beav`.
-Tables are created automatically on start.
+**PostgreSQL (optional).** Set `DATABASE_URL=postgresql+psycopg://user:password@localhost:5432/beav`.
+Tables are created automatically on start. Use PostgreSQL if you run more than one backend process:
+the "last spot" protection then works across processes (see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
+
+### 2a. Setting up the AI key, step by step (and checking it works)
+
+All commands run in the `backend` folder with the venv active (`cd backend`, then
+`source .venv/bin/activate`; you should see `(.venv)` at the start of the line).
+
+**1. Get a key.** On [openrouter.ai](https://openrouter.ai): Keys → Create Key. It starts with `sk-or-`.
+
+**2. Create the settings file** (skip if `backend/.env` exists):
+
+```bash
+cp .env.example .env
+```
+
+**3. Save the key in `.env`.** Paste the key when asked (it stays hidden) and press Enter:
+
+```bash
+python - <<'PY'
+import getpass, pathlib, re
+key = getpass.getpass('Paste your OpenRouter key, then press Enter: ').strip()
+p = pathlib.Path('.env')
+p.write_text(re.sub(r'^OPENROUTER_API_KEY=.*$', 'OPENROUTER_API_KEY=' + key, p.read_text(), flags=re.M))
+print('Saved. Starts with', key[:6], '| length', len(key))
+PY
+```
+
+Or edit it with `nano .env`: put the key right after `OPENROUTER_API_KEY=` on the same line, no spaces
+or quotes. Save with Ctrl+O, then Enter, then exit with Ctrl+X.
+
+**4. Check that the backend can read it:**
+
+```bash
+python -c "from app.core.config import settings as s; print('provider:', s.ai_provider, '| key found:', bool(s.openrouter_api_key), '| AI on:', s.ai_enabled)"
+```
+
+You want: `provider: openrouter | key found: True | AI on: True`.
+
+**5. Test the key with one real request:**
+
+```bash
+python -c "from app.services.ai_service import default_client; print(default_client().chat_json('Answer with JSON only.', 'Return {\"ok\": true}').data)"
+```
+
+You want: `{'ok': True}`.
+
+**6. Restart the backend.** `.env` is only read at start (`--reload` doesn't watch it): Ctrl+C, then
+`uvicorn app.main:app --reload`. The first line must say `AI: OpenRouter, model nvidia/nemotron-3.5-super-vl:free`.
+
+**7. Check on the website.** As `vol_aylin`, open Discover: "✨ AI picks (NVIDIA Nemotron)" means the AI
+answered; "Picked from your interests" means the backup rules answered.
+
+| What you see | Why | Fix |
+|---|---|---|
+| `provider: local` | An old `.env` from an earlier version | Set `AI_PROVIDER=openrouter` or recreate `.env` from `.env.example` |
+| `key found: False` | The key isn't on the `OPENROUTER_API_KEY=` line | Do step 3 again; `grep -c "^OPENROUTER_API_KEY=sk-or" .env` should print `1` |
+| `.env.txt` instead of `.env` | TextEdit added `.txt` | `mv .env.txt .env` |
+| Step 5 ends with `auth` | Wrong or deleted key | Create a new key |
+| Step 5 ends with `rate_limited` | Free limit used (20/min, 50/day) | Wait, or try tomorrow |
+| Step 5 ends with `timeout` / `network` | No internet or OpenRouter slow | Try again |
+| Key works, site still says "Picked from your interests" | Backend not restarted | Step 6 |
+
+Other places that show who answered: `meta.provider` (`ai`/`rules`) and `meta.fallback_reason` in
+`GET /api/v1/me/recommendations` (Swagger at http://127.0.0.1:8000/docs); the backend log line
+`AI recommendations failed (reason)`; the Admin page line under "Live metrics"; the Activity page on openrouter.ai.
+
+### 2b. Creating the Telegram bot (optional)
+
+Without a bot everything still works: with `DEV_MODE=true` the verify page shows a "Simulate" box,
+and monitoring alerts appear in the admin's bell and on the Admin page. Create a bot when you want real
+verification and alerts on your phone.
+
+**1. Create the bot.** In Telegram, open [@BotFather](https://t.me/BotFather), send `/newbot`, choose a
+name and a username ending in `bot` (e.g. `beav_team14_bot`). BotFather replies with a token like
+`123456789:AAE...`. Keep it secret: anyone with the token controls the bot.
+
+**2. Put it in `backend/.env`** (the username without `@`):
+
+```
+TELEGRAM_BOT_TOKEN=123456789:AAE...
+TELEGRAM_BOT_USERNAME=beav_team14_bot
+```
+
+**3. Restart the backend.** The log should say `Telegram bot polling started (@beav_team14_bot)`.
+Now "Verify with Telegram" on the website opens your bot, and pressing **Start** verifies the account.
+
+**4. Team alert chat (for monitoring alerts).**
+1. Create a Telegram group for your team and add the bot to it.
+2. In the group, send `/start@beav_team14_bot` (bots only see commands in groups).
+3. Stop the backend for a moment (it reads the bot's messages itself), then open
+   `https://api.telegram.org/bot<YOUR_TOKEN>/getUpdates` in a browser.
+4. Find `"chat":{"id":-100...` and copy the number, including the minus sign.
+5. Put it in `backend/.env` as `TELEGRAM_ALERT_CHAT_ID=-100...`, then start the backend again.
+
+**5. Test it.** With the backend running, run `python scripts/trigger_alert.py submissions`: the alert
+should arrive in the group within a few seconds.
+
+| Problem | Fix |
+|---|---|
+| Bot doesn't answer `/start` | Check the token in `.env` and restart the backend |
+| Log shows `Conflict` / `409` | Two backends are running with the same bot: stop one |
+| `getUpdates` shows nothing | Send the `/start@…` command in the group again; stop the backend while checking |
+| Verify button opens the wrong bot | `TELEGRAM_BOT_USERNAME` doesn't match the bot's username |
+
+Never commit the token: it is in `backend/.env`, which git ignores.
+
+### 2c. Database migrations (Alembic)
+
+The database tables are created and changed by **migrations** in `backend/migrations/versions/`,
+not by deleting the database. The backend runs `alembic upgrade head` by itself on every start, so
+normally you don't have to do anything. Run from the `backend` folder:
+
+```bash
+alembic upgrade head
+```
+
+That brings an existing database up to date and **keeps its data**. A database made before migrations
+existed is recognised and adopted automatically.
+
+When you change a model in `backend/app/models/`, create a migration and apply it:
+
+```bash
+alembic revision --autogenerate -m "describe the change"
+```
+
+```bash
+alembic upgrade head
+```
+
+Read the generated file in `migrations/versions/` before committing it. `alembic current` shows the
+database's version. `python -m app.seed --reset` is only for demo data, not for upgrades.
 
 ---
 
@@ -157,7 +291,9 @@ cd backend && .venv/bin/pytest -q
 
 `tests/test_api.py` covers the features end to end, `tests/test_ai.py` the AI checks and backup
 (with a fake OpenRouter, so no key or internet is needed), `tests/test_monitoring.py` the metrics,
-thresholds and alerts.
+thresholds and alerts, `tests/test_hardening.py` the code-review fixes (dev mode, AI privacy,
+simultaneous applications, transactions, migrations; see [docs/REVIEW_FIXES.md](docs/REVIEW_FIXES.md)).
+To run the same tests on PostgreSQL: `TEST_DATABASE_URL=postgresql+psycopg://user@localhost:5432/beavtest .venv/bin/pytest -q`.
 
 **AI evaluation.** Measures the recommendation feature on 18 labelled cases
 (`backend/eval/recommendation_test_set.json`). Results are saved in `backend/eval/results/`.
@@ -176,6 +312,7 @@ The second one uses the real model (needs the key, uses 18 of your 50 free daily
 CRUD, 401, 404 for other organizations, 400 validation, 404/405/409) and adds 3 folders for the
 final project (accounts and Telegram, applications and notifications, groups/analytics/AI/invitations).
 The data lives in a database now, so reset it before each run (the prototype reset on restart).
+The collection uses the demo tokens, so the backend must run with `DEV_MODE=true` in `backend/.env`.
 With the backend running, from the project's main folder:
 
 ```bash
@@ -217,7 +354,8 @@ Use cases with their main and error paths: [docs/USE_CASES.md](docs/USE_CASES.md
 login tokens are stored only as hashes. Someone outside an organization gets **404** (not 403) for its
 private data, so they can't even tell it exists. Applicants' Telegram IDs are never shown. Analytics
 are counts only, and interests/skills appear only when 2 or more applicants share them. The AI
-receives no names, usernames, phone numbers or emails (`backend/app/ai/privacy.py`). Users can
+receives only allowlisted fields: no names, usernames, bios, Telegram IDs or contact data, and no
+free-text answers unless `AI_SEND_FREE_TEXT=true` (details and limits in [docs/AI.md](docs/AI.md)). Users can
 delete their account.
 
 **Roles inside an organization:** `owner` (everything), `manager` (forms, groups, reviews,
@@ -313,6 +451,7 @@ backend/app/
   exports/         PDF of the AI summary
   core/            settings, database, error format, password hashing, role permissions
   seed/            demo data (prototype forms 101-105 + extra data)
+backend/migrations/  Alembic database migrations (versions/0001_initial_schema.py, ...)
 backend/scripts/   healthcheck_monitor.py, trigger_alert.py, evaluate_ai.py
 backend/eval/      AI test set + results
 backend/tests/     test_api.py, test_ai.py, test_monitoring.py
@@ -339,11 +478,10 @@ More detail, including what came from Assignment 2, is in [CONTRIBUTORS.md](CONT
 
 ### Commit summary
 
-Output of `git shortlog -sn --all`:
+Run this to see the current numbers of commits per member:
 
-```
-    35	NurayAghayeva
-    28	LeylaAghayeva1
+```bash
+git shortlog -sn --all
 ```
 
 `.mailmap` joins each member's Git names (for example commits made on the GitHub website), so each person is counted once.

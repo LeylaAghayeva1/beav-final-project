@@ -110,21 +110,23 @@ def _check_title_is_unique(db: Session, title: str, org_id: int, exclude_id: int
         raise ApiError(409, "CONFLICT", f"A form titled '{title}' already exists for this organization.")
 
 
+# Transaction rule in this file: the helpers below only CHANGE things in the session;
+# the public functions (update, publish, close) commit ONCE at the end, so a form change and the
+# notifications about it are saved together or not at all.
+
 def _notify_applicants(db: Session, f: Form, kind: str, title: str, body: str = "") -> None:
     for s in form_repo.submissions_of_form(db, f.id, include_withdrawn=False):
-        notification_service.notify(db, s.volunteer_id, kind, title, body, f"/forms/{f.id}", commit=False)
-    db.commit()
+        notification_service.notify(db, s.volunteer_id, kind, title, body, f"/forms/{f.id}")
 
 
 def _set_status(db: Session, f: Form, new: str) -> None:
-    """Change draft/published/closed and tell applicants."""
+    """Change draft/published/closed and add notifications for applicants (no commit)."""
     old = f.status
     if new == old:
         return
     if new == "published" and not f.questions:
         raise bad_request("Add at least one question before publishing.")
     f.status = new
-    db.commit()
     if new == "closed" and old == "published":
         _notify_applicants(db, f, "form_closed", f"Registration for \"{f.title}\" is closed")
     elif new == "published" and old == "closed":
@@ -154,7 +156,6 @@ def update(db: Session, user: User, form_id: int, body: FormUpdate) -> Form:
     was_published = f.status == "published"
     for k, v in body.fields().items():
         setattr(f, k, v)
-    db.commit()
     if body.status:
         _set_status(db, f, body.status)
     if was_published and f.status == "published":
@@ -162,6 +163,7 @@ def update(db: Session, user: User, form_id: int, body: FormUpdate) -> Form:
         _notify_applicants(db, f, "form_updated", f"\"{f.title}\" was updated",
                            "The questions changed, please review your answers." if questions_changed
                            else "Check the new details (date, place or description).")
+    db.commit()
     return f
 
 
@@ -170,6 +172,7 @@ def publish(db: Session, user: User, form_id: int) -> Form:
     if f.status == "published":
         raise conflict("This form is already published.")
     _set_status(db, f, "published")
+    db.commit()
     return f
 
 
@@ -178,6 +181,7 @@ def close(db: Session, user: User, form_id: int) -> Form:
     if f.status != "published":
         raise conflict("Only published forms can be closed.")
     _set_status(db, f, "closed")
+    db.commit()
     return f
 
 

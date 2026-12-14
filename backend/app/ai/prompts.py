@@ -5,7 +5,7 @@ shape, because the answer is then checked by validation.py before anyone sees it
 """
 import json
 
-from .privacy import safe_profile, scrub
+from .privacy import safe_candidate, safe_profile, scrub
 
 RECOMMEND_SYSTEM = (
     "You recommend volunteer opportunities (forms) and community groups to one volunteer. "
@@ -28,30 +28,27 @@ SUMMARY_SYSTEM = (
 
 
 def recommendation_messages(profile: dict, candidates: list[dict], limit: int) -> tuple[str, str]:
-    listing = [{
-        "type": c["type"],
-        "id": c["id"],
-        "title": c.get("title") or c.get("name"),
-        "tags": c.get("tags") or [],
-        "location": c.get("location", ""),
-        "spots_left": c.get("spots_left"),
-        "description": scrub(c.get("description") or "", 240),
-    } for c in candidates]
-    user = (f"Volunteer profile:\n{json.dumps(safe_profile(profile))}\n\n"
+    """Only allowlisted fields go out: see privacy.PROFILE_FIELDS and privacy.CANDIDATE_FIELDS."""
+    listing = [safe_candidate(c) for c in candidates]
+    user = (f"Volunteer profile:\n{json.dumps(safe_profile(profile), ensure_ascii=False)}\n\n"
             f"Candidates:\n{json.dumps(listing, ensure_ascii=False)}\n\n"
             f"Return up to {limit} best matches, best first.")
     return RECOMMEND_SYSTEM, user
 
 
-def summary_messages(form: dict, question_stats: list[dict], text_answers: dict[str, list[str]],
+def summary_messages(form: dict, question_stats: list[dict], free_text: dict[str, list[str]],
                      interests: list[dict], skills: list[dict], by_status: dict, total: int) -> tuple[str, str]:
-    cleaned = {label: [scrub(a, 300) for a in answers[:40]] for label, answers in text_answers.items()}
-    user = (f"Form: {form['title']}\nDescription: {scrub(form.get('description', ''), 500)}\n"
+    """Aggregates only. `free_text` must already be filtered by privacy.safe_free_text_answers
+    (it is empty unless AI_SEND_FREE_TEXT=true)."""
+    user = (f"Form: {scrub(form['title'], 120)}\nDescription: {scrub(form.get('description', ''), 500)}\n"
             f"Applications: {total}, by status: {json.dumps(by_status)}\n"
             f"Answer statistics: {json.dumps(question_stats, ensure_ascii=False)}\n"
-            f"Interests shared by 2+ applicants: {json.dumps(interests)}\n"
-            f"Skills shared by 2+ applicants: {json.dumps(skills)}\n"
-            f"Free-text answers (anonymous):\n{json.dumps(cleaned, ensure_ascii=False)[:8000]}\n\n"
-            "Write: an overview, the main preferences, notable highlights from the free-text answers, "
-            "and 2-4 suggestions for the organizers.")
+            f"Interests shared by 2+ applicants: {json.dumps(interests, ensure_ascii=False)}\n"
+            f"Skills shared by 2+ applicants: {json.dumps(skills, ensure_ascii=False)}\n")
+    if free_text:
+        user += f"Free-text answers (anonymous, filtered):\n{json.dumps(free_text, ensure_ascii=False)[:8000]}\n"
+    else:
+        user += "Free-text answers are not shared for privacy; leave \"highlights\" empty.\n"
+    user += ("\nWrite: an overview, the main preferences, notable highlights from the free-text answers "
+             "(if any), and 2-4 suggestions for the organizers.")
     return SUMMARY_SYSTEM, user

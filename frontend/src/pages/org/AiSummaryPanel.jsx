@@ -1,4 +1,4 @@
-// FR-12: AI summary of a form's answers + PDF export. Names are never sent to the AI.
+// FR-12: AI summary of a form's answers + PDF export. Only counts and shared interests go to the AI (see docs/AI.md).
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { aiApi } from '../../api/ai'
 import { BarList } from '../../components/charts'
@@ -22,7 +22,7 @@ export default function AiSummaryPanel({ form }) {
       <div className="row between">
         <div>
           <h2 style={{ margin: 0 }}>AI summary</h2>
-          <p className="small muted" style={{ margin: 0 }}>Common interests, skills and preferences across applicants. Names are never sent to the AI.</p>
+          <p className="small muted" style={{ margin: 0 }}>Common interests, skills and preferences across applicants. The AI gets counts and shared interests only, not applicants' names or contact details.</p>
         </div>
         <div className="row">
           <button className="btn-primary" disabled={gen.isPending} onClick={() => gen.mutate()}>{gen.isPending ? 'Thinking…' : s ? 'Refresh' : 'Generate'}</button>

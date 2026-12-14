@@ -39,7 +39,7 @@ Authorization: Bearer <token>
 **Real tokens.** `POST /api/v1/auth/register` and `POST /api/v1/auth/login` return a token. It is valid
 for 7 days. Only a SHA-256 hash of it is stored in the database.
 
-**Demo tokens from the prototype.** While `DEV_MODE=true` (the default for local development), the
+**Demo tokens from the prototype.** While `DEV_MODE=true` (you switch it on in `backend/.env` for local development; it is off by default), the
 prototype's three fixed tokens still work. They are mapped to seeded accounts:
 
 | Token | Account | Who it is |

@@ -16,7 +16,7 @@ from datetime import date, timedelta
 
 from sqlalchemy import text
 
-from ..core.database import Base, SessionLocal, engine, init_db, utcnow
+from ..core.database import SessionLocal, drop_everything, engine, init_db, utcnow
 from ..core.security import hash_password
 from ..models import (Form, Group, GroupMember, Membership, Message, Notification, Organization, SecurityEvent,
                       Submission, User)
@@ -37,8 +37,8 @@ def _user(db, username, name, kind, tg=None, **extra):
 
 def seed(reset: bool = False) -> None:
     if reset:
-        Base.metadata.drop_all(bind=engine)
-    init_db()
+        drop_everything()
+    init_db()  # create / upgrade the tables with the migrations
     with SessionLocal() as db:
         if db.query(User).first():
             print("Database already has data. Use --reset to start over.")

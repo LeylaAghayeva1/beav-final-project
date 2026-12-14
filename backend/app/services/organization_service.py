@@ -63,9 +63,9 @@ def change_role(db: Session, user: User, org_id: int, membership_id: int, role: 
     require_membership(db, org_id, user, "invite")
     target = _target(db, org_id, membership_id)
     target.role = role
-    db.commit()
     notification_service.notify(db, target.user_id, "role_changed",
                                 f"Your role in {target.organization.name} is now {role}", link=f"/org/{org_id}")
+    db.commit()
     return target
 
 

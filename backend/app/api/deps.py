@@ -10,6 +10,7 @@ Routes ask for one of these instead of repeating the checks:
 from fastapi import Depends, Header
 from sqlalchemy.orm import Session
 
+from ..core.config import settings
 from ..core.database import get_db
 from ..core.errors import ApiError, forbidden, not_found
 from ..models import User
@@ -64,3 +65,9 @@ def admin_user(user: User = Depends(current_user)) -> User:
     if not user.is_platform_admin:
         raise not_found("Page")
     return user
+
+
+def dev_mode_only() -> None:
+    """Demo-only routes answer 404 unless DEV_MODE=true (checked on every request, not only at start)."""
+    if not settings.dev_mode:
+        raise not_found("Page")

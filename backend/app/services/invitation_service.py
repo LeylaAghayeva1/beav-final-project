@@ -70,11 +70,11 @@ def accept(db: Session, token: str, user: User) -> Organization:
     db.add(Membership(org_id=inv.org_id, user_id=user.id, role=inv.role))
     inv.status = "accepted"
     inv.used_by = user.id
-    db.commit()
     if inv.created_by:
         notification_service.notify(db, inv.created_by, "member_joined",
                                     f"{user.display_name} joined {inv.organization.name}",
                                     f"Role: {inv.role}", f"/org/{inv.org_id}/members")
+    db.commit()
     return inv.organization
 
 
@@ -82,7 +82,7 @@ def decline(db: Session, token: str, user: User | None) -> None:
     inv = get_valid(db, token)
     inv.status = "declined"
     inv.used_by = user.id if user else None
-    db.commit()
     if inv.created_by:
         notification_service.notify(db, inv.created_by, "invite_declined", "An invitation was declined",
                                     f"{inv.organization.name} · role {inv.role}", f"/org/{inv.org_id}/members")
+    db.commit()

@@ -49,6 +49,7 @@ def login(db: Session, username: str, password: str) -> tuple[User, str]:
             notification_service.notify(
                 db, user.id, "security", "Multiple failed login attempts",
                 "Someone tried to log in to your account 5 times. If it wasn't you, change your password.", "/profile")
+            db.commit()
         raise ApiError(401, "INVALID_CREDENTIALS", "Wrong username or password.")
     if user.is_suspended:
         raise ApiError(403, "SUSPENDED", "This account is suspended. Contact the beav team.")
